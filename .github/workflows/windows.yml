@@ -19,6 +19,12 @@ jobs:
       - name: Build, test and package
         shell: powershell
         run: .\package.ps1
+      - name: Verify the public executable against its release checksum
+        shell: powershell
+        run: |
+          $expected = (Get-Content -LiteralPath .\QuietMetrics.exe.sha256 -Raw).Trim()
+          $actual = (Get-FileHash -LiteralPath .\QuietMetrics.exe -Algorithm SHA256).Hash
+          if ($actual -ne $expected) { throw 'Release executable checksum mismatch.' }
       - name: Print test reports
         if: always()
         shell: powershell

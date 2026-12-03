@@ -2,7 +2,7 @@
 
 See CPU, RAM, GPU, swap, disk and network activity directly on the Windows taskbar. Stack upload over download, put CPU beside RAM, or arrange any of the eleven readings across up to four rows. Click the transparent strip for a dashboard with recent trends.
 
-[Download the Windows portable ZIP](https://github.com/saad-rafeque/QuietMetrics/releases/latest/download/QuietMetrics-portable.zip) · [Release notes](https://github.com/saad-rafeque/QuietMetrics/releases) · [Contributing](https://github.com/saad-rafeque/QuietMetrics/blob/main/CONTRIBUTING.md)
+[Download QuietMetrics.exe](https://raw.githubusercontent.com/saad-rafeque/QuietMetrics/main/QuietMetrics.exe) · [Portable ZIP with documentation](https://github.com/saad-rafeque/QuietMetrics/releases/latest/download/QuietMetrics-portable.zip) · [Release notes](https://github.com/saad-rafeque/QuietMetrics/releases) · [Contributing](https://github.com/saad-rafeque/QuietMetrics/blob/main/CONTRIBUTING.md)
 
 <img src="docs/images/dashboard-dark.png" width="390" alt="QuietMetrics dark dashboard with CPU and memory trends, network rates, disk activity, pagefile and GPU readings">
 
@@ -10,7 +10,7 @@ See CPU, RAM, GPU, swap, disk and network activity directly on the Windows taskb
 
 ## Start here
 
-1. Extract **QuietMetrics-portable.zip** to a permanent, writable folder. Do not run it from inside the ZIP.
+1. Save **QuietMetrics.exe** to a permanent, writable folder. If you downloaded **QuietMetrics-portable.zip**, extract the archive there first.
 2. Open **QuietMetrics.exe**. The dashboard opens and a green pulse icon appears in the notification area. Windows may put that icon in the tray's hidden-icons menu.
 3. Click the taskbar readings or tray icon to open the dashboard. Right-click either for **Settings**, **Task Manager**, or **Exit QuietMetrics**.
 4. In **Settings → Metrics**, choose the readings to display. In **Layout**, arrange them. Changes preview immediately; **Save changes** keeps them, and **Cancel** restores the previous settings.

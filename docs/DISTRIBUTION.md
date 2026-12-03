@@ -65,6 +65,8 @@ Set the release version in `src/AssemblyInfo.cs` and `app.manifest`. Tag the tes
 
 ## Verify a received copy
 
+The repository root includes a standalone copy of the published Windows executable. After publishing a new release, extract `QuietMetrics.exe` from its verified portable archive and update the root executable and `QuietMetrics.exe.sha256` together. The root executable represents the published release. Local builds write to `dist`.
+
 Extract to a writable folder, then compute the executable's hash:
 
 ```powershell
