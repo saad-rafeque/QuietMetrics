@@ -1,0 +1,28 @@
+name: Windows build and tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build, test and package
+        shell: powershell
+        run: .\package.ps1
+      - name: Print test reports
+        if: always()
+        shell: powershell
+        run: |
+          foreach ($report in 'dist/self-test.txt', 'dist/verification/ui-checks.txt') {
+            if (Test-Path $report) { Get-Content $report }
+          }

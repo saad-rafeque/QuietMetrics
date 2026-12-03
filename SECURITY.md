@@ -1,0 +1,20 @@
+# Security
+
+## Report a vulnerability
+
+Use [GitHub private vulnerability reporting](https://github.com/saad-rafeque/QuietMetrics/security/advisories/new). Include the affected release or commit, Windows version, observed impact and the minimum information needed to investigate. Remove credentials, account names and unrelated diagnostics from attachments.
+
+## Runtime permissions and local data
+
+QuietMetrics runs under the signed-in user's Windows account. It reads operating-system counters and taskbar geometry. Enabling startup writes a per-user registry entry. The [distribution guide](docs/DISTRIBUTION.md#privacy-and-local-data) lists settings, logs and diagnostic files that may contain device information.
+
+## Release verification
+
+Download the portable archive and `SHA256SUMS.txt` from the same [versioned GitHub release](https://github.com/saad-rafeque/QuietMetrics/releases). In PowerShell, run:
+
+```powershell
+Get-FileHash .\QuietMetrics-portable.zip -Algorithm SHA256
+Get-Content .\SHA256SUMS.txt
+```
+
+Compare the hash with the entry for that filename before extracting. The executable is unsigned. The checksum verifies the downloaded bytes against the published release manifest. It does not provide an independent publisher signature.

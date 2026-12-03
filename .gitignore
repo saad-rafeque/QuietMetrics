@@ -1,0 +1,11 @@
+/dist/
+/verification/*
+!/verification/*.cs
+/QuietMetrics-*.zip
+/BUILD.txt
+/SHA256SUMS.txt
+*.log
+*.user
+*.suo
+.vs/
+__pycache__/

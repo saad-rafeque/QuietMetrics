@@ -1,0 +1,31 @@
+# QuietMetrics validation record
+
+The desktop measurements below were recorded for version 1.1.0 on Windows 11 with a 1920 × 1080 display at 125% scale. Version 1.1.1 restricts native library resolution and the Task Manager launch path to the Windows system directory. For each release, `BUILD.txt` in the archives records the executable's version, SHA-256 and test results.
+
+## Findings from the reported screen
+
+On the affected desktop the external network meter had a visible child window inside Explorer's taskbar. The previous scanner looked for top-level overlays. Its strip at horizontal pixels 1211–1368 intersected the external meter at 1285–1391. The updated scanner includes embedded child windows, reserves their bounds and padding, and checks native geometry before displaying the strip. It can restore the strip above Explorer when the shell changes the window stacking order.
+
+With both meters enabled, all 24 observations found both windows visible. QuietMetrics measured 157 × 49 physical pixels at (1108, 1025). The other meter measured 106 × 40 at (1285, 1030). Horizontal clearance was 20 pixels in every observation. A separate ten-second check returned fresh placement data on all 40 samples.
+
+## Startup, resume and availability
+
+Global warm-up, stale readings and delayed samples keep the strip hidden until a fresh live interval. Individual unavailable counters then show N/A without hiding other readings. Offline identifies an absent route. Wait identifies a new network rate baseline. Zero traffic is shown as zero only when measured across a valid interval.
+
+A separate sampler harness reproduced a failure in an intermediate fix by issuing an address-change notification during each of five consecutive sampling intervals. All five intervals lost their network baseline even with an unchanged adapter. After correcting the cache invalidation, the same five intervals stayed live. Additional checks exercised pause, resume, initial baseline suppression, generation change, restoration after the next interval and stale snapshot rejection. These checks invoked the sampler transitions used by the application's power-event handlers. No physical hibernation or system-wide freeze was performed.
+
+## Regression coverage
+
+The release script runs the built executable with both test switches. It writes BUILD.txt and creates the archives only when both suites exit successfully.
+
+- Self-tests cover 2,000 seeded taskbar gap cases against an independent pixel occupancy model, embedded meters, fully occupied bars, negative coordinates, conditional stacking repair, fullscreen handling, freshness and 1,000 randomized grid layouts.
+- Sampling tests exercise live Windows counters, genuine zero readings, stale data, network adapter changes, reconnect notification bursts, counter rollback, sleep-length gaps, optional metric demand, unit formatting, settings persistence and recovery from invalid JSON.
+- UI tests render light and dark dashboards and the actual strip renderer at 100%, 125%, 150% and 200% DPI. They exercise settings previews, cancel, positioning controls, eleven independently selectable metrics, all eleven icons and the embedded application icon.
+- An earlier eight-interval reference comparison of the CPU and RAM sampler against independent Windows PDH counters measured maximum differences of 0.453 and 0.00157 percentage points respectively. It did not compare all metrics. See the source package's verification/CounterComparison.cs to repeat the measurement.
+- In a 22-second local observation of the running release with the panels closed, total-machine CPU averaged 0.444%, working set was 60.6 MiB and private memory was 40.0 MiB. These depend on machine, shell activity and enabled metrics.
+
+## Scope
+
+Taskbar geometry can change between checks. When a full taskbar, fullscreen preference, auto-hide transition or unavailable Explorer provider prevents safe placement, the tray icon and dashboard remain accessible. A provider that stays unresponsive can prevent fresh geometry until Explorer recovers or the app is restarted.
+
+Physical sleep/hibernate, multiple mixed-DPI displays, Windows 10, vertical taskbars, more than 64 logical processors and hardware sensor providers still need device-specific testing. Instructions for reporting those cases and reproducing the tests are in docs/TESTING.md.

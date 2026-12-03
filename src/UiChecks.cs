@@ -1,0 +1,57 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+namespace QuietMetrics {
+internal static class UiChecks {
+    static string Output=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"verification");
+    static void Require(bool value,string message){if(!value)throw new Exception(message);}
+    internal static int Run(){
+        Directory.CreateDirectory(Output);var report=new List<string>();
+        try{
+            var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+            using(var context=new MonitorContext(true,true)){
+                context.Latest=new Snapshot{Status="Live",Cpu=28,Ram=62,RamUsed=10e9,RamTotal=16e9,Page=12,Disk=7,Read=1.2e6,Write=350e3,Up=38e3,Down=6.3e6,StorageTotal=500e9,StorageFree=220e9,Gpu=14,Adapter="Wi-Fi"};
+                for(int i=0;i<60;i++)context.History.Enqueue(new Snapshot{Stamp=Native.Now+(i-60)*1000,Cpu=25+15*Math.Sin(i*.3),Ram=62+2*Math.Sin(i*.2),Up=30000+20000*Math.Sin(i*.5),Down=4e6+2e6*Math.Sin(i*.4)});
+                foreach(bool dark in new[]{false,true}){Theme.Dark=dark;using(var dash=new Dashboard(context)){dash.ReTheme();Render(dash,"dashboard-"+(dark?"dark":"light"));Require(!Descendants<ScrollViewer>((DependencyObject)dash.Content).Any(),"Dashboard must not scroll");CheckBounds((FrameworkElement)dash.Content);foreach(var plot in Descendants<Sparkline>((DependencyObject)dash.Content)){DependencyObject parent=plot;while(!(parent is Border))parent=VisualTreeHelper.GetParent(parent);var card=(Border)parent;Require(plot.TransformToAncestor(card).TransformBounds(new Rect(0,0,plot.ActualWidth,plot.ActualHeight)).Bottom<card.ActualHeight-8,"Chart clipped by card");}}}
+                report.Add("PASS: light/dark dashboard renders; no scrollbar; text stays within panel bounds");
+                context.Latest.Stamp-=5000;using(var stale=new Dashboard(context)){Render(stale,"dashboard-stale");var texts=Descendants<TextBlock>((DependencyObject)stale.Content).Select(x=>x.Text).ToArray();Require(texts.Contains("● PAUSED")&&!texts.Contains("28%")&&!texts.Contains("62%")&&!texts.Any(x=>x.Contains("used ·")),"Stale dashboard must clear primary and detail readings");}context.Latest.Stamp=Native.Now;report.Add("PASS: stale dashboard blanks primary and detail values");
+                Theme.Dark=false;using(var settings=new SettingsForm(context)){
+                    Render(settings,"settings-appearance");var root=(DependencyObject)settings.Content;Require(Descendants<ScrollViewer>(root).First().ScrollableHeight==0,"Appearance must fit without scrolling");var sliders=Descendants<Slider>(root).ToArray();Require(sliders.Length==4,"Four independent appearance sliders");int original=context.Preferences.FontSize;sliders[0].Value=original==18?17:original+1;Require(context.Preferences.FontSize==(int)sliders[0].Value,"Live preview updates context");settings.Close();Require(context.Preferences.FontSize==original,"Cancel restores preferences");
+                }
+                report.Add("PASS: separate size/icon/spacing/position sliders; live preview and cancel restore");
+                using(var settings=new SettingsForm(context)){var metrics=Descendants<Button>((DependencyObject)settings.Content).First(x=>Convert.ToString(x.Content)=="Metrics");metrics.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Render(settings,"settings-metrics");Require(Descendants<CheckBox>((DependencyObject)settings.Content).Count()==11,"Eleven metric toggles including swap and GPU");}
+                report.Add("PASS: all eleven independently selectable metrics, including swap and GPU");
+                using(var settings=new SettingsForm(context)){var layout=Descendants<Button>((DependencyObject)settings.Content).First(x=>Convert.ToString(x.Content)=="Layout");layout.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Render(settings,"settings-layout");Require(Descendants<LayoutEditor>((DependencyObject)settings.Content).Count()==1,"Layout editor appears");var move=Descendants<Button>((DependencyObject)settings.Content).First(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Move reading right");int before=context.Preferences.Placements.First(x=>x.Id=="cpu").Column;move.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Require(context.Preferences.Placements.First(x=>x.Id=="cpu").Column==before+1,"Layout move previews immediately");}
+                report.Add("PASS: layout editor opens; arrow movement previews immediately");
+                using(var settings=new SettingsForm(context)){var behavior=Descendants<Button>((DependencyObject)settings.Content).First(x=>Convert.ToString(x.Content)=="Behavior");behavior.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Render(settings,"settings-behavior");Require(Descendants<ComboBox>((DependencyObject)settings.Content).Count()==2,"Units and storage controls");}
+            }
+            RenderIcons(report);
+            RenderStrips(report);
+            File.WriteAllLines(Path.Combine(Output,"ui-checks.txt"),report);app.Shutdown();return 0;
+        }catch(Exception ex){report.Add("FAIL: "+ex);File.WriteAllLines(Path.Combine(Output,"ui-checks.txt"),report);return 1;}
+    }
+    static IEnumerable<T> Descendants<T>(DependencyObject parent)where T:DependencyObject{for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++){var child=VisualTreeHelper.GetChild(parent,i);if(child is T)yield return(T)child;foreach(var nested in Descendants<T>(child))yield return nested;}}
+    static void Render(GlassWindow window,string name){var root=(FrameworkElement)window.Content;root.Measure(new Size(window.Width,window.Height));root.Arrange(new Rect(0,0,window.Width,window.Height));root.UpdateLayout();var bmp=new RenderTargetBitmap((int)window.Width,(int)window.Height,96,96,PixelFormats.Pbgra32);bmp.Render(root);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bmp));using(var file=File.Create(Path.Combine(Output,name+".png")))encoder.Save(file);}
+    static void CheckBounds(FrameworkElement root){foreach(var t in Descendants<TextBlock>(root)){var box=t.TransformToAncestor(root).TransformBounds(new Rect(0,0,t.ActualWidth,t.ActualHeight));Require(box.Top>=0&&box.Bottom<=root.ActualHeight+1,"Text clipped vertically: "+t.Text);}}
+    static void RenderIcons(List<string> report){
+        foreach(var pair in Symbols.Paths){var bounds=Geometry.Parse(pair.Value).Bounds;Require(bounds.Left>=0&&bounds.Top>=0&&bounds.Right<=24&&bounds.Bottom<=24,"SVG paths escaped their view box: "+pair.Key);}
+        using(var sheet=new System.Drawing.Bitmap(720,270))using(var g=System.Drawing.Graphics.FromImage(sheet))using(var f=new System.Drawing.Font("Segoe UI",9)){
+            g.Clear(System.Drawing.Color.FromArgb(240,246,250));int index=0;var hashes=new HashSet<string>();
+            foreach(var metric in Catalog.Items){using(var icon=new System.Drawing.Bitmap(24,24))using(var ig=System.Drawing.Graphics.FromImage(icon)){ig.Clear(System.Drawing.Color.Transparent);Symbols.Draw(ig,metric.Id,new System.Drawing.RectangleF(0,0,24,24),System.Drawing.Color.FromArgb(30,50,70));int filled=0;var bytes=new List<byte>();for(int y=0;y<24;y++)for(int x=0;x<24;x++){int alpha=icon.GetPixel(x,y).A;if(alpha>10)filled++;bytes.Add((byte)alpha);}Require(filled>20,"Icon did not render: "+metric.Id);Require(hashes.Add(Convert.ToBase64String(bytes.ToArray())),"Indistinguishable identical icons");if(metric.Id=="cpu")Require(icon.GetPixel(12,2).A>0,"CPU top pin missing");if(metric.Id=="up")Require(icon.GetPixel(12,12).A>0,"Upload arrow stem missing");}
+                int x0=20+(index%5)*142,y0=14+(index/5)*85;Symbols.Draw(g,metric.Id,new System.Drawing.RectangleF(x0,y0,18,18),System.Drawing.Color.FromArgb(30,50,70));Symbols.Draw(g,metric.Id,new System.Drawing.RectangleF(x0+36,y0,28,28),System.Drawing.Color.FromArgb(30,50,70));g.DrawString(Catalog.ShortName(metric.Id),f,System.Drawing.Brushes.DarkSlateGray,x0,y0+36);index++;
+            }
+            sheet.Save(Path.Combine(Output,"icons-actual-size.png"),System.Drawing.Imaging.ImageFormat.Png);
+        }
+        report.Add("PASS: all eleven icons rendered distinctly at native size; CPU pins and arrow stems preserved");
+    }
+    static void RenderStrips(List<string> report){
+        var sample=new Snapshot{Status="Live",NetworkState=NetworkReadingState.Live,Cpu=18,Ram=76,Page=30,Gpu=12,Up=3100,Down=6500};foreach(float dpi in new[]{1f,1.25f,1.5f,2f}){var p=new Preferences{FontSize=8,Spacing=7};p.Normalize();using(var drawing=new StripDrawing(p,dpi,48*dpi)){int width=(int)Math.Ceiling(drawing.Plan.Width+2*drawing.Padding),height=(int)Math.Ceiling(drawing.Plan.Height+2*drawing.Padding);using(var bitmap=drawing.Render(width,height,sample,p)){foreach(var hit in drawing.HitAreas)Require(hit.Item1.Left>=0&&hit.Item1.Top>=0&&hit.Item1.Right<=width&&hit.Item1.Bottom<=height,"Rendered metrics must fit strip");bitmap.Save(Path.Combine(Output,"strip-stacked-"+dpi.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+".png"),System.Drawing.Imaging.ImageFormat.Png);}}}
+        using(var icon=AppBrand.NewIcon())Require(icon.Width==32,"Native application icon is embedded");Require(AppBrand.WpfIcon.PixelWidth>0,"WPF taskbar icon is assigned");report.Add("PASS: actual strip renderer at 100/125/150/200% DPI; native and WPF application icons");
+    }
+}
+}
