@@ -31,7 +31,7 @@ internal sealed class SettingsForm : GlassWindow {
         AddRange(stack,"Space between metrics",0,48,draft.Spacing," px",delegate(int v){draft.Spacing=v;Preview();});
         AddRange(stack,"Move left / right",-2000,2000,draft.Offset," px",delegate(int v){draft.Offset=v;Preview();},10);
         stack.Children.Add(Toggle("Show short labels","CPU, RAM, UP… next to each icon",draft.ShowLabels,delegate(bool v){draft.ShowLabels=v;Preview();}));
-        stack.Children.Add(Glass.Text("Glass follows Windows' transparency and theme settings.",11,false,true,new Thickness(0,18,0,0)));
+        stack.Children.Add(Glass.Text("Taskbar height limits text and icon size. Use one row for the largest.",11,false,true,new Thickness(0,18,0,0)));
     }
     static void AddRange(StackPanel stack,string name,int min,int max,int value,string suffix,Action<int> change,int step=1){
         var label=Glass.Text(value+suffix,12,false,true);stack.Children.Add(Glass.Pair(Glass.Text(name),label));var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,SmallChange=step,LargeChange=step,Height=26,Margin=new Thickness(0,6,0,10)};

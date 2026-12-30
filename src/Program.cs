@@ -62,6 +62,8 @@ internal sealed class MonitorContext : ApplicationContext {
         wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\QuietMetrics-Wake-"+Environment.UserName);
         quit=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\QuietMetrics-Quit-"+Environment.UserName);
         sampler=new Sampler(Preferences);if(!testing)sampler.Start();locator=new TaskbarLocator(!testing);
+        // Clicking the taskbar raises it over the strip; put the strip back at once.
+        locator.ForegroundChanged+=delegate{if(!first)UpdateUi(null,EventArgs.Empty);};
         if(!testing){SystemEvents.PowerModeChanged+=PowerChanged;SystemEvents.SessionSwitch+=SessionChanged;SystemEvents.DisplaySettingsChanged+=DisplayChanged;NetworkChange.NetworkAddressChanged+=NetworkChanged;}
         uiTimer.Interval=250;uiTimer.Tick+=UpdateUi;if(!testing)uiTimer.Start();
         if(!testing)dispatcher.BeginInvoke((Action)delegate { if(!background)ShowDashboard(null); first=false; if(updated)Notify("QuietMetrics "+Updater.Current+" is installed.");Updater.RemovePrevious(Application.ExecutablePath); });
@@ -117,7 +119,7 @@ internal sealed class MonitorContext : ApplicationContext {
             ex=>{if(MessageBox.Show("The update was not installed. Your current version still works.\n\n"+ex.Message+"\n\nOpen the download page instead?","QuietMetrics update",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)using(Process.Start(Updater.ReleasesPage)){}});
     }
     internal void RefreshTaskbars(){locator.RequestRefresh();}
-    internal bool CanPlaceStrip(TaskbarSpace space,Rectangle target,IntPtr strip,out bool raise){return locator.CanPlace(space,target,strip,out raise);}
+    internal StripState CheckStrip(TaskbarSpace space,Rectangle target,IntPtr strip,out bool raise){return locator.CheckPlace(space,target,strip,out raise);}
     internal void ShowDashboard(Form anchor){if(dashboard==null||dashboard.IsDisposed)dashboard=new Dashboard(this);dashboard.OpenNear(anchor);sampler.DetailsOpen=true;}
     internal void ShowSettings(){if(settings==null||settings.IsDisposed)settings=new SettingsForm(this);settings.Show();settings.Activate();}
     internal void OpenTaskManager(){

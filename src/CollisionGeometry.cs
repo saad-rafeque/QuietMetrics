@@ -33,6 +33,15 @@ internal static class CollisionGeometry {
             default:return true;
         }
     }
+    // Start, Search, Task View and notification flyouts span the screen with a
+    // transparent window but leave the taskbar in view. File windows are ordinary.
+    internal static bool IsShellSurface(string process,string cls){
+        switch(process.ToLowerInvariant()){
+            case "startmenuexperiencehost":case "searchhost":case "searchapp":case "searchui":case "shellexperiencehost":case "shellhost":case "textinputhost":return true;
+            case "explorer":return cls!="CabinetWClass"&&cls!="ExploreWClass"&&cls!="#32770";
+            default:return false;
+        }
+    }
     internal static bool IsAbove(IntPtr upper,IntPtr lower,IEnumerable<CollisionWindow> windows){
         var a=windows.FirstOrDefault(x=>x.Handle==upper);var b=windows.FirstOrDefault(x=>x.Handle==lower);
         return a!=null&&b!=null&&a.Order<b.Order;
@@ -93,7 +102,7 @@ internal sealed class CollisionScene {
             string cls=Native.ClassName(hwnd);bool taskbar=cls=="Shell_TrayWnd"||cls=="Shell_SecondaryTrayWnd";
             uint process;CollisionNative.GetWindowThreadProcessId(hwnd,out process);
             if(!taskbar){Native.Rect frame;if(Native.DwmGetWindowAttribute(hwnd,9,out frame,Marshal.SizeOf(typeof(Native.Rect)))==0&&frame.Box.Width>0&&frame.Box.Height>0)rect=frame;}
-            windows.Add(new CollisionWindow{Handle=hwnd,Bounds=rect.Box,Process=process,Class=cls,Order=position,Topmost=CollisionNative.Topmost(hwnd),Shell=taskbar||cls=="Progman"||cls=="WorkerW"});
+            windows.Add(new CollisionWindow{Handle=hwnd,Bounds=rect.Box,Process=process,Class=cls,Order=position,Topmost=CollisionNative.Topmost(hwnd),Shell=taskbar||cls=="Progman"||cls=="WorkerW"||CollisionNative.ShellSurface(process,cls)});
             return true;
         },IntPtr.Zero);
         if(!success)throw new InvalidOperationException("Could not enumerate taskbar obstacles.");
@@ -125,6 +134,12 @@ internal sealed class CollisionScene {
     }
 }
 internal static class CollisionNative {
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<uint,string> names=new System.Collections.Concurrent.ConcurrentDictionary<uint,string>();
+    internal static bool ShellSurface(uint process,string cls){
+        if(names.Count>1000)names.Clear();
+        return CollisionGeometry.IsShellSurface(names.GetOrAdd(process,id=>{try{using(var owner=System.Diagnostics.Process.GetProcessById((int)id))return owner.ProcessName;}catch(ArgumentException){return "";}catch(InvalidOperationException){return "";}}),cls);
+    }
+    internal static bool ShellSurface(IntPtr hwnd,string cls){uint process;GetWindowThreadProcessId(hwnd,out process);return ShellSurface(process,cls);}
     internal delegate void WinEventProc(IntPtr hook,uint kind,IntPtr hwnd,int objectId,int childId,uint thread,uint time);
     [DllImport("kernel32.dll",EntryPoint="GetCurrentProcessId")] internal static extern uint CurrentProcessId();
     [DllImport("user32.dll")] internal static extern IntPtr SetWinEventHook(uint first,uint last,IntPtr module,WinEventProc callback,uint process,uint thread,uint flags);
