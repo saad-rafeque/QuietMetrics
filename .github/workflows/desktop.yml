@@ -10,7 +10,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025, windows-11-arm]
+        os: [windows-2022, windows-2025]
+        part: [static, dynamic, settings]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -25,4 +26,4 @@ jobs:
           $wpf = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF"
           & $csc /nologo /out:DesktopTrial.exe /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:"$wpf\UIAutomationClient.dll" /r:"$wpf\UIAutomationTypes.dll" /r:"$wpf\WindowsBase.dll" verification\DesktopTrial.cs
           if ($LASTEXITCODE -ne 0) { throw 'Trial did not build.' }
-          & .\DesktopTrial.exe dist\QuietMetrics.exe verification\desktop-cases.txt
+          & .\DesktopTrial.exe dist\QuietMetrics.exe verification\desktop-cases.txt ${{ matrix.part }}

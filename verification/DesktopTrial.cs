@@ -24,7 +24,74 @@ internal static class DesktopTrial {
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint f,int x,int y,uint d,UIntPtr e);
+    [DllImport("user32.dll")] static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h,int n);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct Mode{[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)]public string Name;public ushort Spec,Driver,Size,Extra;public uint Fields;public int X,Y;public uint Orientation,Fixed;public short Color,Duplex,YRes,TT,Collate;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)]public string Form;public ushort Log;public uint Bits,Width,Height,Flags,Frequency,I1,I2,I3,I4,I5,I6,I7,I8;}
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettings(string d,int n,ref Mode m);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettings(ref Mode m,uint f);
+    [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint f,out uint p,out uint m);
+    [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint f,ref uint p,byte[] paths,ref uint m,byte[] modes,IntPtr t);
+    [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(int[] packet);
+    [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(int[] packet);
     static string exe,folder,settings;
+    static IntPtr Bar{get{return FindWindow("Shell_TrayWnd",null);}}
+    static void Resolution(uint w,uint h){
+        var m=new Mode();m.Size=(ushort)Marshal.SizeOf(typeof(Mode));var seen=new HashSet<string>();bool found=false;var pick=m;for(int i=0;EnumDisplaySettings(null,i,ref m);i++){seen.Add(m.Width+"x"+m.Height);if(m.Width==w&&m.Height==h&&!found){found=true;pick=m;}}
+        Console.WriteLine("MODES "+string.Join(" ",seen));if(found)Console.WriteLine("RESOLUTION "+w+"x"+h+" result "+ChangeDisplaySettings(ref pick,0));Thread.Sleep(2500);
+    }
+    // The Settings app changes scaling with these request types; steps are relative to the recommended scale.
+    static void Scale(int percent){
+        int[] steps={100,125,150,175,200,225,250,300,350,400,450,500};uint p,m;GetDisplayConfigBufferSizes(2,out p,out m);var paths=new byte[p*72];var modes=new byte[m*64];int q=QueryDisplayConfig(2,ref p,paths,ref m,modes,IntPtr.Zero);
+        int low=BitConverter.ToInt32(paths,0),high=BitConverter.ToInt32(paths,4),id=BitConverter.ToInt32(paths,8);
+        var get=new[]{-3,32,low,high,id,0,0,0};int g=DisplayConfigGetDeviceInfo(get);int target=Array.IndexOf(steps,percent)+get[5];int set=DisplayConfigSetDeviceInfo(new[]{-4,24,low,high,id,target});
+        Thread.Sleep(3500);Console.WriteLine("SCALE "+percent+" query "+q+" get "+g+" min "+get[5]+" cur "+get[6]+" max "+get[7]+" set "+set+" bar dpi "+GetDpiForWindow(Bar)+" bar "+Show(Box(Bar)));
+    }
+    static void Click(int x,int y,bool right=false){SetCursorPos(x,y);Thread.Sleep(120);mouse_event(right?8u:2u,0,0,0,UIntPtr.Zero);mouse_event(right?16u:4u,0,0,0,UIntPtr.Zero);}
+    static void Key(byte k){keybd_event(k,0,0,UIntPtr.Zero);keybd_event(k,0,2,UIntPtr.Zero);}
+    static void Watch(string name,int ms,bool shot=true){
+        var clock=Stopwatch.StartNew();int n=0,hidden=0,covered=0;var log=new List<string>();string last=null,seen=null;IntPtr strip=IntPtr.Zero;
+        while(clock.ElapsedMilliseconds<ms){strip=Strip();bool visible=strip!=IntPtr.Zero&&IsWindowVisible(strip);string state;n++;if(!visible){hidden++;state="hidden";}else{var b=Box(strip);IntPtr top=WindowFromPoint(new Point(b.X+b.Width/2,b.Y+b.Height/2));if(top!=strip){covered++;state=Show(b)+" under "+Class(top);}else state=Show(b);seen=state;}
+            if(state!=last){log.Add(clock.ElapsedMilliseconds+"ms "+state);last=state;}Thread.Sleep(40);}
+        Console.WriteLine("WATCH "+name+" samples "+n+" hidden "+hidden+" covered "+covered+" | "+string.Join(" | ",log));if(shot)Shot(name,Box(Bar));
+    }
+    static void Start(string json){Directory.CreateDirectory(folder);if(json!=null)File.WriteAllText(settings,json);using(Process.Start(new ProcessStartInfo(exe,"--background"){UseShellExecute=false})){}var clock=Stopwatch.StartNew();IntPtr s;while(clock.ElapsedMilliseconds<9000&&((s=Strip())==IntPtr.Zero||!IsWindowVisible(s)))Thread.Sleep(50);}
+    static void Stop(){using(var p=Process.Start(new ProcessStartInfo(exe,"--exit"){UseShellExecute=false}))p.WaitForExit(5000);var clock=Stopwatch.StartNew();while(Process.GetProcessesByName("QuietMetrics").Length>0&&clock.ElapsedMilliseconds<5000)Thread.Sleep(50);string log=Path.Combine(folder,"errors.log");if(File.Exists(log)){Console.WriteLine("ERRORS "+File.ReadAllText(log));File.Delete(log);}}
+    static void Dynamic(){
+        Start("{}");Watch("idle",4000);
+        var pads=new List<Process>();for(int i=0;i<6;i++){pads.Add(Process.Start(new ProcessStartInfo(i%2==0?"charmap.exe":"mspaint.exe")));Thread.Sleep(500);}Watch("apps-opening",5000);
+        var hit=Box(Bar);Key(0x5B);Watch("start-open",3000);Shot("start-full",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Key(0x5B);Watch("start-closed",3000);
+        var strip=Box(Strip());Click(strip.Right+3,strip.Y+strip.Height/2);Watch("taskbar-clicked",2500);
+        SetCursorPos(hit.X+hit.Width/2,hit.Y+hit.Height/2);Watch("hover-apps",2500);SetCursorPos(5,5);
+        IntPtr max=IntPtr.Zero;EnumWindows(delegate(IntPtr h,IntPtr p){if(Class(h)=="MSPaintApp"||Text(h).Contains("Paint"))max=h;return true;},IntPtr.Zero);if(max!=IntPtr.Zero){ShowWindow(max,3);SetForegroundWindow(max);Watch("maximized",3000);}
+        foreach(var name in new[]{"charmap","mspaint"})foreach(var p in Process.GetProcessesByName(name))try{p.Kill();}catch{}
+        Watch("apps-closed",4000);Stop();
+    }
+    static AutomationElement Find(AutomationElement root,string name,int ms=4000){var clock=Stopwatch.StartNew();do{try{var e=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name));if(e!=null)return e;}catch{}Thread.Sleep(80);}while(clock.ElapsedMilliseconds<ms);Console.WriteLine("NOT FOUND "+name);return null;}
+    static void Press(AutomationElement root,string name){var e=Find(root,name);if(e==null)return;object p;if(e.TryGetCurrentPattern(InvokePattern.Pattern,out p))((InvokePattern)p).Invoke();else if(e.TryGetCurrentPattern(TogglePattern.Pattern,out p))((TogglePattern)p).Toggle();else if(e.TryGetCurrentPattern(SelectionItemPattern.Pattern,out p))((SelectionItemPattern)p).Select();Thread.Sleep(700);}
+    static void Slide(AutomationElement root,string name,double v){var e=Find(root,name);if(e!=null){((RangeValuePattern)e.GetCurrentPattern(RangeValuePattern.Pattern)).SetValue(v);Thread.Sleep(700);}}
+    static void Choose(AutomationElement root,string name,int index){var e=Find(root,name);if(e==null)return;((ExpandCollapsePattern)e.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();Thread.Sleep(400);var items=e.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem));if(items.Count<=index){Console.WriteLine("NO ITEM "+name+" "+items.Count);return;}((SelectionItemPattern)items[index].GetCurrentPattern(SelectionItemPattern.Pattern)).Select();((ExpandCollapsePattern)e.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Collapse();Thread.Sleep(700);}
+    static void SettingsRun(){
+        Start("{}");Watch("before",1500);var b=Box(Strip());Click(b.X+b.Width/2,b.Y+b.Height/2,true);Thread.Sleep(900);Shot("menu",System.Windows.Forms.Screen.PrimaryScreen.Bounds);
+        Press(AutomationElement.RootElement,"Settings…");var window=Find(AutomationElement.RootElement,"QuietMetrics · Settings");if(window==null){Stop();return;}
+        Shot("settings-open",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Press(window,"Layout");
+        foreach(string align in new[]{"0 left","1 center","2 right"}){Choose(window,"Taskbar alignment",align[0]-'0');Watch("ui-align-"+align.Substring(2),900);}
+        foreach(int off in new[]{-600,-300,-100,100,300}){Slide(window,"Move left / right",off);Watch("ui-offset"+off,900,off==-300);}Slide(window,"Move left / right",0);
+        foreach(int off in new[]{-20,20}){Slide(window,"Move up / down",off);Watch("ui-vertical"+off,900);}Slide(window,"Move up / down",0);
+        for(int r=0;r<4;r++){Choose(window,"Layout rows",r);Watch("ui-rows-"+(r+1),900);}
+        Press(window,"Single row");Watch("ui-single-row",900);Press(window,"Stacked pairs");Watch("ui-stacked",900);
+        foreach(int v in new[]{0,48}){Slide(window,"Horizontal spacing",v);Watch("ui-hspace"+v,900);}Slide(window,"Horizontal spacing",14);
+        foreach(int v in new[]{0,16}){Slide(window,"Vertical spacing",v);Watch("ui-vspace"+v,900);}Slide(window,"Vertical spacing",2);
+        foreach(var d in new[]{"right","down","left","up"}){Press(window,"Move reading "+d);Watch("ui-move-"+d,900);}
+        Shot("settings-layout",System.Windows.Forms.Screen.PrimaryScreen.Bounds);
+        Press(window,"Appearance");foreach(int v in new[]{7,12,18}){Slide(window,"Text size",v);Watch("ui-text"+v,900);}Slide(window,"Text size",9);foreach(int v in new[]{14,28}){Slide(window,"Icon size",v);Watch("ui-icon"+v,900);}Slide(window,"Icon size",18);
+        Press(window,"Show short labels");Watch("ui-labels",900);Press(window,"Show short labels");
+        Press(window,"Metrics");Press(window,"Network upload");Press(window,"Network download");Watch("ui-cpu-ram-only",900);Press(window,"GPU utilization");Press(window,"GPU temperature");Watch("ui-cpu-ram-gpu",900);Press(window,"RAM usage");Press(window,"GPU temperature");Watch("ui-cpu-gpu",900);Press(window,"RAM usage");Press(window,"Network upload");Press(window,"Network download");Press(window,"GPU temperature");Watch("ui-six",900);
+        Press(window,"Layout");Choose(window,"Taskbar alignment",0);Slide(window,"Move left / right",60);Watch("ui-final",900);Press(window,"Save changes");Watch("saved",1500);Stop();Start(null);Watch("restarted",2500);Console.WriteLine("JSON "+File.ReadAllText(settings));Stop();
+    }
     static string Text(IntPtr h){var s=new StringBuilder(300);GetWindowText(h,s,300);return s.ToString();}
     static string Class(IntPtr h){var s=new StringBuilder(300);GetClassName(h,s,300);return s.ToString();}
     static Rectangle Box(IntPtr h){Rect r;return GetWindowRect(h,out r)?r.Box:Rectangle.Empty;}
@@ -57,7 +124,10 @@ internal static class DesktopTrial {
         IntPtr bar=FindWindow("Shell_TrayWnd",null);Console.WriteLine("OS "+Environment.OSVersion+" interactive "+Environment.UserInteractive+" session "+Process.GetCurrentProcess().SessionId+" explorer "+Process.GetProcessesByName("explorer").Length+" screen "+Show(System.Windows.Forms.Screen.PrimaryScreen.Bounds));
         Shot("screen",System.Windows.Forms.Screen.PrimaryScreen.Bounds);if(bar==IntPtr.Zero){Console.WriteLine("NO TASKBAR");return 0;}
         Taskbar(bar);
-        foreach(var line in File.ReadAllLines(args[1]).Where(x=>x.Contains("|"))){int cut=line.IndexOf('|');Case(line.Substring(0,cut).Trim(),line.Substring(cut+1).Trim());}
+        Resolution(1920,1080);string part=args[2];
+        if(part=="dynamic")Dynamic();else if(part=="settings")SettingsRun();
+        else{var cases=File.ReadAllLines(args[1]).Where(x=>x.Contains("|")).ToArray();foreach(var line in cases){int cut=line.IndexOf('|');Case(line.Substring(0,cut).Trim(),line.Substring(cut+1).Trim());}
+            foreach(int scale in new[]{125,150,200}){Scale(scale);foreach(var line in cases.Where(x=>x.StartsWith("default")||x.StartsWith("big-text"))){int cut=line.IndexOf('|');Case(line.Substring(0,cut).Trim()+"-"+scale,line.Substring(cut+1).Trim());}}}
         return 0;
     }
 }
