@@ -37,6 +37,9 @@ The Framework compiler accepts the older C# language supported by the installed 
 | `Sampler.cs` | One-second sampling, immutable-by-convention published snapshots, baselines, demand-driven counters, route selection and sensor worker |
 | `ReadingValidity.cs` | Freshness, interval continuity, CPU and rate calculation validation |
 | `GpuSensors.cs` | GPU enumeration, temperature/fan/power, NVIDIA and AMD driver fallbacks, hardware-monitor sensor filtering |
+| `CpuTemperature.cs` | Shared-memory block of the temperature service, LibreHardwareMonitor and Core Temp readers, sensor choice |
+| `CpuDriver.cs` | PawnIO access, Intel and AMD registers, the Windows service and its setup |
+| `Notice.cs` | The app's own message window for updates and setup results |
 | `Native.cs` | Windows interop declarations and PDH counter wrapper |
 | `Settings.cs` | Preferences, persistence/startup/logging, metric catalog, value formatting |
 | `MetricLayout.cs` | Placement normalization, swaps, grid measurement and overflow fitting |
@@ -56,6 +59,7 @@ The Framework compiler accepts the older C# language supported by the installed 
 | `Updater.cs` | Release check, checksum verification and executable replacement |
 | `UpdateChecks.cs` | Version order, channel, tampering and replacement checks |
 | `GpuChecks.cs` | Native structure sizes, sensor units, adapter matching and a live probe |
+| `CpuChecks.cs` | Temperature registers, service hand-over, monitor formats and driver modules |
 | `AuditChecks.cs` | Independent regressions from the audit: strip widths, DPI, tooltips, baselines |
 | `LayoutChecks.cs` | Grid normalization, swapping, measurement and randomized checks |
 | `UiChecks.cs` | Synthetic panel/icon/strip rendering and interaction checks |
@@ -153,9 +157,21 @@ For an NVIDIA or AMD adapter that Windows has never reported, `GpuProbe` opens t
 
 Reads run every two seconds on at most one background worker and expire after six seconds. Reset the state with the other baselines. `Snapshot.GpuTemp` is the hottest adapter; `Snapshot.Gpus` holds all of them. Video memory in use comes from `\GPU Adapter Memory(*)\Dedicated Usage`, joined by adapter LUID, while details are visible.
 
+### CPU temperature
+
+Reading the sensor needs a kernel driver, and PawnIO admits only administrators. The app runs without those rights, so `CpuService` reads for it as a Windows service and publishes one value in the shared memory block `Global\QuietMetrics-CpuTemperature`. Users can read that block; nothing can be sent to the service. A reading older than eight seconds counts as missing.
+
+- **Intel:** `TjMax` (MSR 1A2h) minus the package readout (1B1h), asked on each processor package, or the hottest core (19Ch) without a package sensor.
+- **AMD family 17h, 19h and 1Ah:** register 59800h, with the range shift and model offsets of Linux `k10temp`. Hold `Global\Access_PCI` while reading, as other monitors do.
+- Reject zero, all-ones and out-of-range values. Never use an ACPI thermal zone: it often isn't the processor.
+
+`CpuSetup` runs elevated. It installs PawnIO from its official release after checking a fixed SHA-256, and runs the service from `Program Files`, where only administrators can replace the file. To move to a newer PawnIO, change the address and hash together. `assets/pawnio` holds the signed modules and their license.
+
+Without the service, `MonitorServer` reads LibreHardwareMonitor's local web server, `CoreTemp` its shared memory, and WMI serves older monitors.
+
 ### Hottest sensor
 
-Query WMI namespaces `root\LibreHardwareMonitor` and `root\OpenHardwareMonitor` for temperature sensors. Drop limits and margins such as `Distance to TjMax`, which rise as the CPU cools, then display the highest value and its label. The application does not install or start those providers. Requests normally occur every 15 seconds while details are visible, and more often only when a provider supplies a missing GPU temperature; cached results expire after 30 seconds. The reading's age uses query-start time so a slow response cannot appear newly measured.
+Use every temperature that a running hardware monitor supplies. Drop limits and margins such as `Distance to TjMax`, which rise as the CPU cools, then display the highest value and its label. The application does not install or start those providers. A running monitor is asked every three seconds while its values are needed. Without one, the app looks again every 10 seconds with the dashboard open and every 30 seconds otherwise. The reading's age uses query-start time so a slow response cannot appear newly measured.
 
 ### Formatting
 

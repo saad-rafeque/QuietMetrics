@@ -15,7 +15,7 @@ See CPU, RAM, GPU load and temperature, swap, disk and network activity directly
 
 ## On Windows
 
-Stack upload over download, put CPU beside RAM, or arrange any of the twelve readings across up to four rows. Click the transparent strip for a dashboard with recent trends.
+Stack upload over download, put CPU beside RAM, or arrange any of the thirteen readings across up to four rows. Click the transparent strip for a dashboard with recent trends.
 
 [Download the Windows portable ZIP](https://github.com/saad-rafeque/QuietMetrics/releases/latest/download/QuietMetrics-portable.zip) · [Release notes](https://github.com/saad-rafeque/QuietMetrics/releases) · [Contributing](https://github.com/saad-rafeque/QuietMetrics/blob/main/CONTRIBUTING.md)
 
@@ -50,7 +50,7 @@ The executable is unsigned. A downloaded copy can trigger Windows reputation che
 
 **Layout** provides a drag-and-drop grid, arrow controls, one to four rows, horizontal and vertical spacing, left/center/right alignment, and horizontal/vertical offsets. Dropping a reading onto an occupied cell swaps their positions. The **Stacked pairs** preset puts CPU over RAM beside upload over download. The **Single row** preset restores a horizontal strip. More rows reduce the rendered text and icon size as needed to fit the taskbar's height. Rows and columns without a visible reading take no space.
 
-**Metrics** has independent switches for all twelve taskbar readings:
+**Metrics** has independent switches for all thirteen taskbar readings:
 
 | Reading | Short label | Meaning |
 | --- | --- | --- |
@@ -58,7 +58,8 @@ The executable is unsigned. A downloaded copy can trigger Windows reputation che
 | RAM usage | RAM | Physical memory used as a percentage of physical memory available to Windows |
 | Swap (Windows pagefile) | SWP | Windows paging-file usage percentage |
 | GPU utilization | GPU | Busiest physical GPU engine across available adapters |
-| GPU temperature | TEMP | Hottest GPU temperature that a display driver reports, in °C |
+| CPU temperature | CPU° | Processor temperature in °C, after a [one-time setup](#cpu-temperature) |
+| GPU temperature | GPU° | Hottest GPU temperature that a display driver reports, in °C |
 | Disk activity | DSK | Aggregate physical-disk activity derived from idle time |
 | Disk read speed | R | Aggregate physical-disk bytes read per second |
 | Disk write speed | W | Aggregate physical-disk bytes written per second |
@@ -67,15 +68,30 @@ The executable is unsigned. A downloaded copy can trigger Windows reputation che
 | Network upload | UP | Bytes or bits sent per second on the selected route's interface |
 | Network download | DN | Bytes or bits received per second on that interface |
 
+### CPU temperature
+
+Windows gives normal apps no accurate CPU temperature, so this reading needs a one-time setup. Open **Settings → Behavior** and choose **Turn on…**, or click **N/A · turn on…** in the dashboard. After you agree and Windows asks for administrator permission, QuietMetrics:
+
+- downloads the official installer of [PawnIO](https://github.com/namazso/PawnIO), a signed open-source driver, and checks it against a fixed SHA-256;
+- copies itself to `Program Files\QuietMetrics` and adds the **QuietMetrics CPU temperature** service, which reads only this temperature.
+
+If the sensor doesn't answer, everything is removed again. **Turn off…** in the same place removes the service. PawnIO stays, because other apps may use it; uninstall it in Windows under Apps.
+
+- **Supported:** Intel Core and Xeon processors from about 2010, and AMD Ryzen, Threadripper and EPYC. Others show **N/A**, never an estimate.
+- **Games:** some anti-cheat systems object to hardware drivers. FACEIT blocked PawnIO versions before 2.1; the setup installs 2.2.
+- **Without the setup:** a running LibreHardwareMonitor with its web server on (**Options → Remote Web Server → Run**) or Core Temp also supplies the reading.
+
+**Not yet confirmed on a real Windows PC.** The setup was tested on virtual machines, which have no sensor. Compare it once with another tool, and [report any difference](https://github.com/saad-rafeque/QuietMetrics/issues/new/choose).
+
 ### GPU temperature
 
-**Beta:** not yet confirmed on real graphics cards. Compare it with Task Manager and report any difference.
+Not yet confirmed on a real graphics card in Windows. Compare it once with Task Manager and report any difference.
 
-NVIDIA, AMD and Intel GPUs are read through Windows, the same source as Task Manager's GPU temperature. If Windows has no reading for an NVIDIA or AMD card, QuietMetrics asks the library installed with that card's display driver. No administrator rights, extra software or sensor driver are needed. Many integrated GPUs report no temperature; those show **N/A** rather than an estimate. An already-running LibreHardwareMonitor or OpenHardwareMonitor can fill that gap when the computer has one GPU of that vendor.
+NVIDIA, AMD and Intel GPUs are read through Windows, the same source as Task Manager's GPU temperature. If Windows has no reading for an NVIDIA or AMD card, QuietMetrics asks the library installed with that card's display driver. No administrator rights, extra software or sensor driver are needed. Many integrated GPUs report no temperature; those show **N/A** rather than an estimate. A running hardware monitor can fill that gap when the computer has one GPU of that vendor.
 
 With several GPUs, the taskbar shows the hottest, and the dashboard numbers them by PCI slot so identical cards can be told apart. The dashboard adds video memory, and fan speed and power where the driver reports them. Hover the row to see every GPU and where its temperature came from.
 
-The dashboard's **Hottest sensor** row covers the whole computer and needs one of those two hardware monitors running. It ignores limits and thermal margins that they publish as temperatures.
+The dashboard's **Hottest sensor** row covers the whole computer and needs LibreHardwareMonitor, OpenHardwareMonitor or Core Temp running. It ignores limits and thermal margins that they publish as temperatures.
 
 **Behavior** controls fullscreen hiding, optional startup with Windows, network units, the storage drive and screens. An empty screen selection follows the primary screen. Each chosen screen needs a Windows taskbar. If none of the saved screens is present, QuietMetrics falls back to the primary screen. With no metrics selected, the tray icon remains available.
 
@@ -119,6 +135,7 @@ The script produces `dist\QuietMetrics.exe`, including the application icon. The
 | `--background` | Start with the dashboard closed, as used by Windows startup |
 | `--exit` | Request a clean exit of the current user's running instance |
 | `--update` | Install a newer release without opening the app; exits 0 when installed, 2 when already current, 1 on failure |
+| `--cpu-setup`, `--cpu-remove` | Turn CPU temperature on or off; needs an administrator. Exits 0 when done, 3 for an unsupported processor, 10 when Windows must restart, 11 when the sensor gives no reading, 1 on failure |
 | `--self-test` | Run calculation, configuration, layout, collision and sampler recovery checks |
 | `--ui-test` | Render/check panels, icon geometry, layout and preview/cancel behavior with synthetic readings |
 | `--diagnose` | Collect a short local diagnostic snapshot including taskbar geometry |

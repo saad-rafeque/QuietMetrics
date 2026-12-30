@@ -12,13 +12,13 @@ Open **Settings** from the tray/strip context menu or dashboard. Changes preview
 | Icon size | 14–28 px; default 18 | Preferred size; the taskbar height and row count set the maximum |
 | Space between metrics | 0–48 px; default 14 | Column gap; same setting as Layout's horizontal spacing |
 | Move left / right | −2000 to +2000 px; default 0 | Offset from the alignment, then moved to the nearest free space anywhere on the taskbar |
-| Show short labels | Default off | Adds CPU, RAM, SWP, GPU, TEMP, DSK, R, W, USED, FREE, UP or DN beside its icon |
+| Show short labels | Default off | Adds CPU, RAM, SWP, GPU, GPU°, CPU°, DSK, R, W, USED, FREE, UP or DN beside its icon |
 
 Text, icon and spacing dimensions scale with taskbar DPI. Position offsets are screen pixels. Preferred font/icon sizes remain saved when the renderer temporarily reduces their size to fit a short taskbar.
 
 ## Layout
 
-The grid supports **one to four rows and twelve columns**. Readings occupy aligned cells; placement must remain inside a detected free taskbar area.
+The grid supports **one to four rows and thirteen columns**. Readings occupy aligned cells; placement must remain inside a detected free taskbar area.
 
 1. Enable readings in **Metrics**.
 2. Open **Layout** and choose the row count.
@@ -37,27 +37,28 @@ Dropping onto an occupied cell swaps positions. Each metric retains a saved posi
 | Move left / right | −2000 to +2000 px; default 0 |
 | Move up / down | −40 to +40 px; default 0. Only as far as the taskbar height allows |
 
-**Stacked pairs** resets positions to CPU/RAM in column 1, upload/download in column 2, GPU usage/temperature in column 3, swap/disk activity in column 4, disk read/write in column 5, and storage used/free in column 6. Only enabled metrics appear. **Single row** uses the same order across one row. Presets do not change metric selection.
+**Stacked pairs** resets positions to CPU/RAM in column 1, upload/download in column 2, GPU usage/temperature in column 3, swap/disk activity in column 4, disk read/write in column 5, storage used/free in column 6, and CPU temperature in column 7. Only enabled metrics appear. **Single row** uses the same order across one row. Presets do not change metric selection.
 
 Each column uses the width required by its widest enabled metric. Rows and columns without an enabled metric take no space. Layouts wider than the free area close up their columns first, then show whole columns that fit plus an overflow indicator; a very narrow safe area hides the strip.
 
 ## Metrics
 
-Default selection: CPU, RAM, upload and download. The twelve identifiers are:
+Default selection: CPU, RAM, upload and download. The thirteen identifiers are:
 
 ```text
-cpu ram page gpu gputemp disk read write used free up down
+cpu ram cputemp page gpu gputemp disk read write used free up down
 ```
 
 The `Metrics` array and checkbox order do not determine positions; `Placements` does. The whole-computer "Hottest sensor" is dashboard-only because it needs a separate hardware monitor and includes a sensor name.
 
-Disk, pagefile, storage and GPU collection runs when those values are selected or needed by the visible dashboard. GPU temperature is read every two seconds while it is selected or the dashboard is visible. Hardware-monitor sensors are queried while the dashboard is visible, or when a selected GPU temperature is missing from the display driver. CPU, RAM and network remain part of normal sampling even if their tiles are disabled.
+Disk, pagefile, storage and GPU collection runs when those values are selected or needed by the visible dashboard. GPU temperature is read every two seconds while it is selected or the dashboard is visible. CPU temperature comes from the [optional service](../README.md#cpu-temperature). Hardware-monitor sensors are queried while the dashboard is visible, or when a selected CPU or GPU temperature has no other source. CPU, RAM and network remain part of normal sampling even if their tiles are disabled.
 
 ## Behavior
 
 - **Hide in fullscreen:** on by default. Hides the strip for a foreground window covering the monitor. Disabling it does not disable protection against other overlays and taskbar controls.
 - **Start with Windows:** off for a fresh installation. Saving creates a current-user Run entry with the full executable path and `--background`. No service or scheduled task is installed.
-- **Check for updates:** on by default. Asks GitHub about once a day and shows a notification. Installing needs a click. The tray menu can check at any time.
+- **Check for updates:** on by default. Asks GitHub shortly after start and then every six hours. A new version shows a small notice above the notification area that stays until you answer; **Later** brings it back in three days or at the next start. The dashboard keeps an **Update** button. Nothing installs without a click. The tray menu can check at any time.
+- **CPU temperature:** turns the [optional driver and service](../README.md#cpu-temperature) on or off. Not part of the saved settings.
 - **Network units:** default `KB/s · MB/s` (bytes); the alternative uses `Kbps · Mbps` (bits). Disk speeds remain bytes/s.
 - **Storage drive:** defaults to the Windows system drive. Select a local fixed drive. This affects storage used/free, not the aggregate physical-disk counters.
 - **Screens:** no selection follows the primary screen. If none of the saved screens is available, the primary screen is used. A selected screen needs its own Windows taskbar to host readings.
@@ -78,7 +79,7 @@ Exit the app before manually editing this file. Back it up first. An unreadable/
 | `Screens` | String array | Windows device names, e.g. `\\.\DISPLAY1` |
 | `NetworkUnits` | String | `bytes` or `bits`; invalid values become `bytes` |
 | `Drive` | String | Chosen drive root, e.g. `C:\` |
-| `CheckForUpdates` | Boolean | Daily update check |
+| `CheckForUpdates` | Boolean | Automatic update check |
 | `HideFullscreen` | Boolean | Fullscreen hiding |
 | `StartWithWindows` | Boolean | Saved preference; actual Run entry is authoritative on launch |
 | `Offset` | Integer | Horizontal offset |
@@ -124,7 +125,8 @@ Example starting configuration:
     { "Id": "read", "Row": 0, "Column": 4 },
     { "Id": "write", "Row": 1, "Column": 4 },
     { "Id": "used", "Row": 0, "Column": 5 },
-    { "Id": "free", "Row": 1, "Column": 5 }
+    { "Id": "free", "Row": 1, "Column": 5 },
+    { "Id": "cputemp", "Row": 0, "Column": 6 }
   ]
 }
 ```

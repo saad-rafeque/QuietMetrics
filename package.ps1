@@ -31,7 +31,7 @@ function Entry([string]$relative, [string]$name = $relative) {
 $shared = @(Entry 'README.md'; Entry 'VALIDATION.md'; Entry 'LICENSE')
 $shared += @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'docs') -File -Filter '*.md' | ForEach-Object { Entry ('docs\' + $_.Name) })
 $shared += @(Entry 'docs\images\dashboard-dark.png')
-$portable = $shared + @(Entry 'dist\QuietMetrics.exe' 'QuietMetrics.exe'; Entry 'dist\BUILD.txt' 'BUILD.txt'; Entry 'assets\LUCIDE-LICENSE' 'LUCIDE-LICENSE')
+$portable = $shared + @(Entry 'dist\QuietMetrics.exe' 'QuietMetrics.exe'; Entry 'dist\BUILD.txt' 'BUILD.txt'; Entry 'assets\LUCIDE-LICENSE' 'LUCIDE-LICENSE'; Entry 'assets\pawnio\README.md' 'PAWNIO-MODULES.md'; Entry 'assets\pawnio\LGPL-2.1.txt' 'PAWNIO-MODULES-LICENSE.txt')
 $source = $shared + @(Entry 'build.ps1'; Entry 'package.ps1'; Entry 'app.manifest'; Entry 'import_icons.py'; Entry 'CONTRIBUTING.md'; Entry 'SECURITY.md'; Entry 'dist\BUILD.txt' 'BUILD.txt')
 foreach ($folder in @('src', 'assets')) {
     $source += @(Get-ChildItem -LiteralPath (Join-Path $projectRoot $folder) -File -Recurse | ForEach-Object { Entry ($_.FullName.Substring($projectRoot.Length + 1)) })
