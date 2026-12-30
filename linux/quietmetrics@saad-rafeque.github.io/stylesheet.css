@@ -1,0 +1,9 @@
+.quietmetrics-box { spacing: 12px; }
+.quietmetrics-reading { spacing: 5px; }
+.quietmetrics-icon { icon-size: 1.09em; -st-icon-style: symbolic; }
+.quietmetrics-label { font-feature-settings: "tnum"; }
+.quietmetrics-cpu, .quietmetrics-memory, .quietmetrics-swap { min-width: 2em; }
+.quietmetrics-upload, .quietmetrics-download { min-width: 3.7em; }
+.quietmetrics-label.quietmetrics-high { color: #ff7800; }
+.quietmetrics-row-title { font-weight: bold; min-width: 9em; }
+.quietmetrics-row-value { font-feature-settings: "tnum"; }
