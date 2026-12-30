@@ -42,9 +42,9 @@ internal sealed class Dashboard : GlassWindow {
     }
     void RefreshGpu(Snapshot s){
         var gpu=GpuReading.Primary(s.Gpus);bool memory=gpu!=null&&!double.IsNaN(gpu.MemoryTotal);
-        values["gputemp"].Text=gpu==null||double.IsNaN(gpu.Temperature)?"Not reported by the driver":gpu.Describe();
-        values["vram"].Text=memory?Catalog.Capacity(gpu.MemoryUsed)+" / "+Catalog.Capacity(gpu.MemoryTotal):"—";
-        string tip=s.Gpus.Length==0?"No hardware GPU found":string.Join("\n",s.Gpus.Select(x=>x.Name+" · "+(double.IsNaN(x.Temperature)?"temperature not reported":x.Describe()+" · from "+x.Source)+(double.IsNaN(x.MemoryTotal)?"":" · "+Catalog.Capacity(x.MemoryUsed)+" / "+Catalog.Capacity(x.MemoryTotal))));
+        values["gputemp"].Text=gpu==null||double.IsNaN(gpu.Temperature)?"Not reported by the driver":gpu.Label+gpu.Describe();
+        values["vram"].Text=memory?gpu.Label+Catalog.Capacity(gpu.MemoryUsed)+" / "+Catalog.Capacity(gpu.MemoryTotal):"—";
+        string tip=s.Gpus.Length==0?"No hardware GPU found":string.Join("\n",s.Gpus.Select(x=>x.Label+x.Name+" · "+(double.IsNaN(x.Temperature)?"temperature not reported":x.Describe()+" · from "+x.Source)+(double.IsNaN(x.MemoryTotal)?"":" · "+Catalog.Capacity(x.MemoryUsed)+" / "+Catalog.Capacity(x.MemoryTotal))));
         values["gputemp"].ToolTip=values["vram"].ToolTip=tip;
     }
     public void OpenNear(System.Windows.Forms.Form anchor){if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;Show();PlaceNear(anchor);Activate();}

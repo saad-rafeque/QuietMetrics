@@ -148,7 +148,7 @@ internal sealed class Sampler : IDisposable {
         bool current=reading!=null&&reading.Generation==epoch&&now-reading.Stamp<=30000;
         if(details){s.Temperature="Checking sensors…";if(current)s.Temperature=reading.Text+(reading.Text.StartsWith("Unavailable")?"":" · "+Math.Max(0,(now-reading.Stamp)/1000)+"s ago");}
         if(missing&&current)gpus=SensorProvider.FillMissing(gpus,reading.Values);
-        if(gpuMemory!=null){var used=gpuMemory.ReadAll("memory");gpus=gpus.Select(x=>{var mine=used.Where(y=>y.Key.StartsWith(x.Luid,StringComparison.OrdinalIgnoreCase)).ToArray();if(mine.Length==0)return x;var copy=x.Copy();copy.MemoryUsed=mine.Sum(y=>y.Value);return copy;}).ToArray();}
+        if(gpuMemory!=null){var used=gpuMemory.ReadAll("memory");gpus=gpus.Select(x=>x.WithMemory(used)).ToArray();}
         s.Gpus=gpus;var primary=GpuReading.Primary(gpus);if(primary!=null)s.GpuTemp=primary.Temperature;
     }
     void ReadGpus(object state){

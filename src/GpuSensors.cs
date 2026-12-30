@@ -11,12 +11,25 @@ internal sealed class GpuReading {
     internal string Name="GPU",Luid="",Source="";
     internal uint Vendor,Bus,Device;
     internal bool Located;
+    // Position by PCI location, from 1. Zero when there is only one GPU.
+    internal int Number;
+    internal string Label {get{return Number==0?"":"GPU "+Number+" · ";}}
     internal double Temperature=double.NaN,FanRpm=double.NaN,PowerPercent=double.NaN,MemoryUsed=double.NaN,MemoryTotal=double.NaN;
     internal GpuReading Copy(){return (GpuReading)MemberwiseClone();}
     // The strip shows the hottest adapter. Without any temperature, details
     // describe the adapter with the most dedicated memory.
     internal static GpuReading Primary(IEnumerable<GpuReading> gpus){
         return gpus.OrderByDescending(x=>double.IsNaN(x.Temperature)?double.MinValue:x.Temperature).ThenByDescending(x=>double.IsNaN(x.MemoryTotal)?0:x.MemoryTotal).FirstOrDefault();
+    }
+    // Identical cards share a name, so several GPUs are numbered in slot order.
+    internal static GpuReading[] Arrange(IEnumerable<GpuReading> gpus){
+        var sorted=gpus.OrderBy(x=>x.Bus).ThenBy(x=>x.Device).ToArray();if(sorted.Length>1)for(int i=0;i<sorted.Length;i++)sorted[i].Number=i+1;return sorted;
+    }
+    // Counter names end in "_phys_N". Linked cards mirror their memory, so use
+    // the fullest card instead of a sum that could exceed one card's capacity.
+    internal GpuReading WithMemory(IEnumerable<KeyValuePair<string,double>> counters){
+        var mine=counters.Where(x=>x.Key.StartsWith(Luid+"_",StringComparison.OrdinalIgnoreCase)).Select(x=>x.Value).ToArray();
+        if(mine.Length==0)return this;var copy=Copy();copy.MemoryUsed=mine.Max();return copy;
     }
     internal string Describe(){
         var parts=new List<string>{Catalog.Temperature(Temperature)};
@@ -67,7 +80,7 @@ internal sealed class GpuProbe : IDisposable {
     readonly HashSet<string> reportedByWindows=new HashSet<string>();
     readonly VendorLibrary nvidia=new NvidiaLibrary(),amd=new AmdLibrary();
     internal GpuReading[] Read(){
-        var gpus=KernelGpu.Read();
+        var gpus=GpuReading.Arrange(KernelGpu.Read());
         foreach(var gpu in gpus)if(!double.IsNaN(gpu.Temperature))reportedByWindows.Add(gpu.Luid);
         Fill(gpus,GpuVendor.Nvidia,nvidia);Fill(gpus,GpuVendor.Amd,amd);return gpus;
     }

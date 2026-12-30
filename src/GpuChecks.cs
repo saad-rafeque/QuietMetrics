@@ -34,6 +34,14 @@ internal static class GpuChecks {
         Require(GpuVendor.Identify(0,"NVIDIA Quadro M4000")==GpuVendor.Nvidia&&GpuVendor.Identify(0x1022,"")==GpuVendor.Amd&&GpuVendor.Identify(0,"Radeon RX 580")==GpuVendor.Amd,"Vendor identification");
         yield return "PASS: NVIDIA/AMD adapter matching and AMD sensor log parsing";
 
+        var twins=GpuReading.Arrange(new[]{new GpuReading{Name="NVIDIA Quadro M4000",Luid=KernelGpu.LuidKey(0,2),Bus=65,Located=true},new GpuReading{Name="NVIDIA Quadro M4000",Luid=KernelGpu.LuidKey(0,1),Bus=1,Located=true}});
+        foreach(var twin in twins)twin.Temperature=GpuProbe.Match(twin,2,found);
+        Require(twins[0].Number==1&&twins[0].Temperature==40&&twins[1].Number==2&&twins[1].Temperature==70&&GpuReading.Primary(twins).Number==2,"Identical cards must keep their own temperature, and the hottest is shown");
+        var memory=new[]{new KeyValuePair<string,double>(twins[0].Luid+"_phys_0",100),new KeyValuePair<string,double>(twins[1].Luid+"_phys_0",300),new KeyValuePair<string,double>(twins[1].Luid+"_phys_1",290)};
+        Require(twins[0].WithMemory(memory).MemoryUsed==100&&twins[1].WithMemory(memory).MemoryUsed==300,"Identical cards must keep their own memory, and linked memory is not summed");
+        Require(GpuReading.Arrange(new[]{new GpuReading()})[0].Label=="","A single GPU needs no number");
+        yield return "PASS: two identical GPUs keep separate temperature and memory; hottest and numbering";
+
         var sensors=new[]{new SensorValue{Name="CPU Core #1 Distance to TjMax",Identifier="/intelcpu/0/temperature/9",Value=68},new SensorValue{Name="CPU Package",Identifier="/intelcpu/0/temperature/1",Value=39},new SensorValue{Name="Critical Temperature",Identifier="/nvme/0/temperature/3",Value=85},new SensorValue{Name="GPU Core",Identifier="/gpu-nvidia/0/temperature/0",Value=36},new SensorValue{Name="GPU Hot Spot",Identifier="/gpu-nvidia/0/temperature/2",Value=0}};
         Require(SensorProvider.Hottest(sensors).Name=="CPU Package","A thermal margin or limit must not be shown as the hottest sensor");
         var filled=SensorProvider.FillMissing(new[]{new GpuReading{Vendor=GpuVendor.Nvidia},new GpuReading{Vendor=GpuVendor.Intel}},sensors);
@@ -49,7 +57,7 @@ internal static class GpuChecks {
         Require(CollisionGeometry.IsMaximizedNotFullscreen(true,0xCF0000,"Chrome_WidgetWin_1")&&!CollisionGeometry.IsMaximizedNotFullscreen(true,0x10000000,"Chrome_WidgetWin_1")&&!CollisionGeometry.IsMaximizedNotFullscreen(false,0xCF0000,"game"),"Maximized with an auto-hide taskbar is not fullscreen");
         yield return "PASS: upgrade from 1.1.1 settings; maximized windows are not fullscreen";
 
-        using(var probe=new GpuProbe()){var live=probe.Read();yield return "PASS: live GPU probe completed. Hardware GPUs: "+(live.Length==0?"none":string.Join("; ",live.Select(x=>x.Name+" "+x.Describe()+" ["+x.Source+"]")));}
+        using(var probe=new GpuProbe()){var live=probe.Read();yield return "PASS: live GPU probe completed. Hardware GPUs: "+(live.Length==0?"none":string.Join("; ",live.Select(x=>x.Label+x.Name+" "+x.Describe()+" ["+x.Source+"]")));}
     }
 }
 }
