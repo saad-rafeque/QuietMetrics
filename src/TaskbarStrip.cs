@@ -81,17 +81,16 @@ internal sealed class TaskbarForm : Form {
     protected override bool ShowWithoutActivation{get{return true;}}
     protected override CreateParams CreateParams{get{var cp=base.CreateParams;cp.ExStyle|=0x80|0x08000000|0x80000;return cp;}}
     protected override void WndProc(ref Message m){if(m.Msg==0x21){m.Result=new IntPtr(3);return;}base.WndProc(ref m);}
-    void Trace(int n,TaskbarSpace space){if(Visible)Config.Log(new Exception("TRACE hide "+n+" fresh "+space.IsFresh+" gaps "+string.Join(";",space.Gaps)+" since clear "+(Native.Now-lastClear)+" bounds "+Bounds+" fg "+Native.ClassName(Native.GetForegroundWindow())));}
     public void UpdateSample(Snapshot s,Preferences p,TaskbarSpace space){
         sample=s;prefs=p;
         // Do not flash incomplete rows during startup or resume while taking
         // a new baseline. The tray/dashboard remain available while warming up.
-        if(!ReadingValidity.StripReady(s,p)){Trace(1,space);Hide();return;}
+        if(!ReadingValidity.StripReady(s,p)){Hide();return;}
         var screen=Screen.AllScreens.FirstOrDefault(x=>x.DeviceName==Device);Native.Rect native;
-        if(screen==null||!Native.GetWindowRect(space.Handle,out native)){Trace(2,space);Hide();return;}
+        if(screen==null||!Native.GetWindowRect(space.Handle,out native)){Hide();return;}
         if(!space.IsFresh||native.Box.Size!=space.Bounds.Size){if(space.IsFresh)context.RefreshTaskbars();Hold(space);return;}
         Rectangle actual=native.Box;bool vertical=space.Vertical;
-        if((p.HideFullscreen&&TaskbarLocator.Fullscreen(screen))||!Native.IsWindowVisible(space.Handle)||(vertical?Rectangle.Intersect(actual,screen.Bounds).Width<actual.Width*.8:Rectangle.Intersect(actual,screen.Bounds).Height<actual.Height*.8)){Trace(3,space);Hide();return;}
+        if((p.HideFullscreen&&TaskbarLocator.Fullscreen(screen))||!Native.IsWindowVisible(space.Handle)||(vertical?Rectangle.Intersect(actual,screen.Bounds).Width<actual.Width*.8:Rectangle.Intersect(actual,screen.Bounds).Height<actual.Height*.8)){Hide();return;}
         int dx=actual.X-space.Bounds.X,dy=actual.Y-space.Bounds.Y;var gaps=space.Gaps.Select(x=>new Rectangle(x.X+dx,x.Y+dy,x.Width,x.Height)).ToArray();if(gaps.Length==0){Hold(space);return;}
         int availableHeight=vertical?gaps.Max(x=>x.Height):actual.Height;
         if(drawing==null||!ReferenceEquals(lastPreferences,p)||Math.Abs(lastScale-space.Scale)>.01||lastHeight!=availableHeight){if(drawing!=null)drawing.Dispose();drawing=new StripDrawing(p,space.Scale,availableHeight);lastPreferences=p;lastScale=space.Scale;lastHeight=availableHeight;rendered=null;}
@@ -101,8 +100,8 @@ internal sealed class TaskbarForm : Form {
         int width=Math.Min(wantedWidth,gap.Width),height=Math.Min(wantedHeight,gap.Height);
         int left=p.Alignment=="left"?gap.Left:p.Alignment=="center"?gap.Left+(gap.Width-width)/2:gap.Right-width;
         int top=gap.Top+(gap.Height-height)/2;left=Math.Max(gap.Left,Math.Min(gap.Right-width,left+p.Offset));top=Math.Max(gap.Top,Math.Min(gap.Bottom-height,top+p.VerticalOffset));target=new Rectangle(left,top,width,height);}
-        if(target.Width<24*space.Scale||target.Height<8*space.Scale){Trace(4,space);Hide();return;}
-        bool raise;var state=context.CheckStrip(space,target,Handle,out raise);if(state==StripState.Checking){Hold(space);return;}if(state==StripState.Blocked){Trace(5,space);Hide();return;}
+        if(target.Width<24*space.Scale||target.Height<8*space.Scale){Hide();return;}
+        bool raise;var state=context.CheckStrip(space,target,Handle,out raise);if(state==StripState.Checking){Hold(space);return;}if(state==StripState.Blocked){Hide();return;}
         bool wasVisible=Visible;if(Bounds!=target){tip.Hide(this);hoverId=null;Bounds=target;}if(!Visible)Show();lastClear=Native.Now;
         // Explorer can reassert topmost after resume or a taskbar interaction.
         // Recover only when it is actually above us, without stealing focus.
@@ -112,7 +111,7 @@ internal sealed class TaskbarForm : Form {
     // Windows is rearranging its taskbar. Stay in place while the free space is
     // measured again, unless something now covers this spot or it takes too long.
     void Hold(TaskbarSpace space){
-        bool raise;if(!Visible||drawing==null||Native.Now-lastClear>3000||context.CheckStrip(space,Bounds,Handle,out raise)==StripState.Blocked){Trace(6,space);Hide();return;}
+        bool raise;if(!Visible||drawing==null||Native.Now-lastClear>3000||context.CheckStrip(space,Bounds,Handle,out raise)==StripState.Blocked){Hide();return;}
         if(raise)Native.SetWindowPos(Handle,new IntPtr(-1),0,0,0,0,0x13);
         if(ReferenceEquals(drawing,placed))Redraw(true,Bounds);
     }

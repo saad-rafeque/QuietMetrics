@@ -90,7 +90,7 @@ internal sealed class MonitorContext : ApplicationContext {
         var spaces=locator.Spaces;
         var primary=Screen.PrimaryScreen;string primaryName=primary==null?null:primary.DeviceName;bool selectedAvailable=spaces.Any(x=>Preferences.Screens.Contains(x.Screen));
         var desired=spaces.Where(x=>!selectedAvailable?x.Screen==primaryName:Preferences.Screens.Contains(x.Screen)).ToArray();
-        foreach(var removed in bars.Where(x=>!desired.Any(s=>s.Screen==x.Device)).ToArray()){Config.Log(new Exception("TRACE removed, spaces "+spaces.Length));removed.Close();removed.Dispose();bars.Remove(removed);}
+        foreach(var removed in bars.Where(x=>!desired.Any(s=>s.Screen==x.Device)).ToArray()){removed.Close();removed.Dispose();bars.Remove(removed);}
         foreach(var space in desired){var bar=bars.FirstOrDefault(x=>x.Device==space.Screen);if(bar==null){bar=new TaskbarForm(this,space.Screen);bars.Add(bar);}bar.UpdateSample(Latest,Preferences,space);}
         if(newSample||!fresh){string title="QuietMetrics · CPU "+Catalog.Value("cpu",Latest,Preferences)+" · RAM "+Catalog.Value("ram",Latest,Preferences);if(tray.Text!=title)tray.Text=title;}
     }
