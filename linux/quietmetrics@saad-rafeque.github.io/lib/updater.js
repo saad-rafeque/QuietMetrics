@@ -4,10 +4,13 @@ import Soup from 'gi://Soup?version=3.0';
 
 import {readText} from './files.js';
 import {
-    chooseUpdate, compareVersions, isGenuine, parseVersion, restoreUpdate, saveUpdate, PACKAGE,
+    chooseUpdate, compareVersions, isGenuine, parseVersion, publishedHash, restoreUpdate, saveUpdate, updatesFromFeed,
+    PACKAGE,
 } from './release.js';
 
 const RELEASES = 'https://api.github.com/repos/saad-rafeque/QuietMetrics/releases?per_page=30';
+const FEED = 'https://github.com/saad-rafeque/QuietMetrics/releases.atom';
+const FEED_TRIES = 5;
 const DAY = 24 * 60 * 60;
 const FIRST_CHECK_SECONDS = 60;
 const RECHECK_SECONDS = 60 * 60;
@@ -114,13 +117,40 @@ export class Updater {
     }
 
     async check() {
-        const releases = JSON.parse(new TextDecoder().decode((await this.#fetch(RELEASES)).toArray()));
-        const update = chooseUpdate(releases, this.#installed);
+        let update;
+        try {
+            update = chooseUpdate(JSON.parse(await this.#fetchText(RELEASES)), this.#installed);
+        } catch (error) {
+            if (this.#cancellable.is_cancelled())
+                throw error;
+            // GitHub's API allows 60 requests an hour for each address, and some
+            // providers put many customers behind one. The feed has no such limit.
+            update = await this.#checkFeed();
+        }
         if (!update)
             return null;
         // Already in place and waiting for the next login.
         const onDisk = parseVersion(await this.#versionIn(this.#target));
         return onDisk && compareVersions(onDisk, update.version) >= 0 ? null : update;
+    }
+
+    async #fetchText(url) {
+        return new TextDecoder().decode((await this.#fetch(url)).toArray());
+    }
+
+    async #checkFeed() {
+        const updates = updatesFromFeed(await this.#fetchText(FEED), this.#installed);
+        for (const update of updates.slice(0, FEED_TRIES)) {
+            try {
+                if (publishedHash(await this.#fetchText(update.sumsUrl)))
+                    return update;
+            } catch (error) {
+                if (this.#cancellable.is_cancelled() || !/^HTTP 404$/.test(error.message))
+                    throw error;
+                // A release without checksums cannot be installed, so try the one before it.
+            }
+        }
+        return null;
     }
 
     // The running copy is already in memory, so replacing its folder changes

@@ -84,6 +84,11 @@ const list = [release('v1.2.0-beta.3'), release('v1.1.5'), release('v1.1.9', {as
 equal([pick(list, '1.1.1'), pick(list, '1.2.0-beta.1'), pick(list, '1.2.0'), pick(list, 'dev')], ['1.1.5', '1.2.0-beta.3', null, null], 'stable skips betas');
 equal([pick([release('v9.0.0', {draft: true})], '1.0.0'), pick([release('v9.0.0', {}, 'https://github.com/other/x/releases/download/')], '1.0.0'),
     pick([release('v9.0.0', {prerelease: true})], '1.0.0'), pick({message: 'rate limited'}, '1.0.0')], [null, null, null, null], 'refused releases');
+equal([pick([release('v1.2.0'), release('v1.2.0-beta.2')], '1.2.0-beta.2'), pick([release('v1.2.0')], '1.2.0'), pick([release('v1.2.1-beta.1')], '1.2.0')],
+    ['1.2.0', null, null], 'beta is offered the stable version, stable is not offered a beta');
+const feed = ['v1.1.1', 'v1.2.0-beta.2', 'v1.3.0', 'v1.2.0', 'nightly'].map(tag => `<link rel="alternate" href="https://github.com/saad-rafeque/QuietMetrics/releases/tag/${tag}"/>`).join('\n');
+equal([R.updatesFromFeed(feed, '1.1.1').map(u => u.name), R.updatesFromFeed(feed, '1.2.0-beta.1').map(u => u.name), R.updatesFromFeed('<html>', '1.0.0'), R.updatesFromFeed(feed, 'dev')],
+    [['1.3.0', '1.2.0'], ['1.3.0', '1.2.0', '1.2.0-beta.2'], [], []], 'versions from the feed');
 equal(pick([release('9.0.0')], '1.0.0'), null, 'tag without v refused');
 const found = R.chooseUpdate(list, '1.1.1');
 equal(R.restoreUpdate(R.saveUpdate(found), '1.1.1'), found, 'update survives a screen lock');
@@ -172,6 +177,17 @@ equal(await attempt(pack('1.1.0')), {error: null, version: '1.1.0', again: null}
 equal(GLib.file_test(`${root}/${installed}/old.txt`, old), false, 'old files are gone');
 let result = await attempt(pack('1.1.0'), true);
 equal([result.error, result.version, read('old.txt')], ['The downloaded file does not match its published checksum', '1.0.0', 'old'], 'tampered file refused, old version kept');
+// The API refuses with 403; the newest release has no Linux file and the one after it no checksums.
+const blocked = new Updater({uuid, installed: '1.1.1', fetch: async url => {
+    if (url.includes('api.github.com'))
+        throw new Error('HTTP 403');
+    if (url.endsWith('releases.atom'))
+        return new GLib.Bytes(new TextEncoder().encode(`${feed}\n${feed.replaceAll('v1.3.0', 'v1.4.0')}`));
+    if (url.includes('v1.3.0'))
+        throw new Error('HTTP 404');
+    return new GLib.Bytes(new TextEncoder().encode(url.includes('v1.4.0') ? `${bad}  QuietMetrics-portable.zip\r\n` : `${good}  ${R.PACKAGE}\r\n`));
+}});
+equal((await blocked.check())?.name, '1.2.0', 'updates are found when the API refuses');
 result = await attempt(pack('1.0.5'));
 equal([result.error, result.version], ['The downloaded file is not the expected version', '1.0.0'], 'wrong version refused');
 result = await attempt(pack('1.1.0', 'other@example'));
