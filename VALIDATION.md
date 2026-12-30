@@ -30,6 +30,14 @@ Six audit findings were reproduced by checks that failed on Windows Server 2022 
 
 Structure sizes were compared with the published NVIDIA and AMD headers and the documented Windows layout. CI also runs the NVIDIA and AMD library calls against stand-in drivers (`verification/FakeDrivers.c`), which covers calling conventions, layouts, PCI matching and the three AMD Overdrive generations, but not a real driver. **No GPU temperature has been read on real hardware yet**: the build machine has no GPU. NVIDIA, AMD and Intel cards all need a check against Task Manager on a real computer.
 
+## Trial on real taskbars
+
+`verification/DesktopTrial.cs` runs the built app on the live taskbars of Windows Server 2022 (the Windows 10 taskbar) and Windows Server 2025 (the Windows 11 taskbar) at 1920 × 1080. It opens and closes apps and the Start menu, maximizes a window, changes display scaling to 125%, 150% and 175%, and drives every Appearance, Layout and Metrics control through the real Settings window. It then saves, restarts the app and compares. The workflow fails if the strip hides, moves by itself, leaves the taskbar, covers the clock, or does not follow a setting.
+
+Before the fixes in 1.2.0-beta.2 it showed: the strip disappearing for up to 0.8 seconds when apps opened or closed; larger text shrinking the icons; Left and Center meaning the middle of one gap; readings scattered after a row change; empty space for hidden readings; and tips covering the clock.
+
+Windows 10 and 11 themselves, more than one screen, vertical taskbars and other taskbar tools were not part of this trial. While Start or Search is open, Windows draws the taskbar over the strip.
+
 ## Scope
 
 Taskbar geometry can change between checks. When a full taskbar, fullscreen preference, auto-hide transition or unavailable Explorer provider prevents safe placement, the tray icon and dashboard remain accessible. A provider that stays unresponsive can prevent fresh geometry until Explorer recovers or the app is restarted.

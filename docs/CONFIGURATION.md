@@ -8,10 +8,10 @@ Open **Settings** from the tray/strip context menu or dashboard. Changes preview
 
 | Control | Range/default | Behavior |
 | --- | --- | --- |
-| Text size | 7–18 pt; default 9 | Preferred size before scaling to fit the rows |
-| Icon size | 14–28 px; default 18 | Preferred size before DPI and height fitting |
+| Text size | 7–18 pt; default 9 | Preferred size; the taskbar height and row count set the maximum |
+| Icon size | 14–28 px; default 18 | Preferred size; the taskbar height and row count set the maximum |
 | Space between metrics | 0–48 px; default 14 | Column gap; same setting as Layout's horizontal spacing |
-| Move left / right | −2000 to +2000 px; default 0 | Offset from alignment, clamped inside available space |
+| Move left / right | −2000 to +2000 px; default 0 | Offset from the alignment, then moved to the nearest free space anywhere on the taskbar |
 | Show short labels | Default off | Adds CPU, RAM, SWP, GPU, TEMP, DSK, R, W, USED, FREE, UP or DN beside its icon |
 
 Text, icon and spacing dimensions scale with taskbar DPI. Position offsets are screen pixels. Preferred font/icon sizes remain saved when the renderer temporarily reduces their size to fit a short taskbar.
@@ -26,20 +26,20 @@ The grid supports **one to four rows and twelve columns**. Readings occupy align
 4. Alternatively, select a tile and use the on-screen arrows, or keyboard arrow keys while the grid has focus.
 5. Adjust spacing, alignment and offsets, then save.
 
-Dropping onto an occupied cell swaps positions. Each metric retains a saved position while disabled. Reducing the row count can relocate tiles because their old rows no longer exist. Invalid or duplicate positions loaded from JSON are normalized into unique cells.
+Dropping onto an occupied cell swaps positions. Each metric retains a saved position while disabled. Choosing a row count fills that many rows with the visible readings, in their current order. Invalid or duplicate positions loaded from JSON are normalized into unique cells.
 
 | Control | Range/default |
 | --- | --- |
 | Rows | 1–4; default 2 |
 | Horizontal spacing | 0–48 px; default 14 |
 | Vertical spacing | 0–16 px; default 2 |
-| Position in available space | Left, Center, Right; default Right |
+| Position on the taskbar | Left, Center, Right of the whole taskbar; default Right |
 | Move left / right | −2000 to +2000 px; default 0 |
-| Move up / down | −200 to +200 px; default 0 |
+| Move up / down | −40 to +40 px; default 0. Only as far as the taskbar height allows |
 
 **Stacked pairs** resets positions to CPU/RAM in column 1, upload/download in column 2, GPU usage/temperature in column 3, swap/disk activity in column 4, disk read/write in column 5, and storage used/free in column 6. Only enabled metrics appear. **Single row** uses the same order across one row. Presets do not change metric selection.
 
-Each column uses the width required by its widest enabled metric. Empty columns before the last enabled metric consume spacer width. Layouts wider than the free area show whole columns that fit plus an overflow indicator; a very narrow safe area hides the strip.
+Each column uses the width required by its widest enabled metric. Rows and columns without an enabled metric take no space. Layouts wider than the free area close up their columns first, then show whole columns that fit plus an overflow indicator; a very narrow safe area hides the strip.
 
 ## Metrics
 

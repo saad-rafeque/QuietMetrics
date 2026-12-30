@@ -7,7 +7,28 @@ permissions:
   contents: read
 
 jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gjs gir1.2-soup-3.0 libglib2.0-bin zip unzip
+      - name: Build, test and package
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('linux/quietmetrics@saad-rafeque.github.io/metadata.json'))['version-name'])")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then echo "Tag $GITHUB_REF_NAME does not match Linux version $version."; exit 1; fi
+          gjs -m linux/tests/run.js
+          ./linux/package.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: QuietMetrics-linux
+          path: dist/QuietMetrics-linux.zip
+          if-no-files-found: error
+
   publish:
+    needs: linux
     runs-on: windows-2022
     timeout-minutes: 15
     permissions:
@@ -22,6 +43,14 @@ jobs:
           .\package.ps1
           $version = (Get-Item .\dist\QuietMetrics.exe).VersionInfo.ProductVersion
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $version." }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: QuietMetrics-linux
+      - name: Add the Linux file to the checksums
+        shell: powershell
+        run: |
+          $hash = (Get-FileHash QuietMetrics-linux.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Add-Content SHA256SUMS.txt "$hash  QuietMetrics-linux.zip" -Encoding ASCII
       - name: Publish
         shell: powershell
         env:
@@ -31,7 +60,7 @@ jobs:
           $kind = if ($tag -like '*-beta.*') { '--prerelease' } else { '--latest' }
           $title = "QuietMetrics $($tag.Substring(1))"
           $notes = ".github\release-notes\$tag.md"
-          $files = 'QuietMetrics-portable.zip', 'QuietMetrics-source.zip', 'SHA256SUMS.txt'
+          $files = 'QuietMetrics-portable.zip', 'QuietMetrics-linux.zip', 'QuietMetrics-source.zip', 'SHA256SUMS.txt'
           # Publishing on GitHub's release page creates the tag and an empty release.
           cmd /c "gh release view $tag >nul 2>nul"
           if ($LASTEXITCODE -eq 0) {

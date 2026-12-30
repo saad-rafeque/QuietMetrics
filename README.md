@@ -1,6 +1,21 @@
 # QuietMetrics
 
-See CPU, RAM, GPU load and temperature, swap, disk and network activity directly on the Windows taskbar. Stack upload over download, put CPU beside RAM, or arrange any of the twelve readings across up to four rows. Click the transparent strip for a dashboard with recent trends.
+See CPU, RAM, GPU load and temperature, swap, disk and network activity directly on the taskbar (Windows) or top bar (Linux).
+
+## Choose your system
+
+| | Windows 10 or 11 | Linux |
+| --- | --- | --- |
+| Where it shows | On the taskbar | In the GNOME top bar |
+| Works with | Any edition with .NET Framework 4.6.2 or later | GNOME 46, the version in Ubuntu 24.04 |
+| File | `QuietMetrics-portable.zip` | `QuietMetrics-linux.zip` |
+| Guide | [Start here](#start-here) | [Linux guide](linux/README.md) |
+
+**[Download from the releases page](https://github.com/saad-rafeque/QuietMetrics/releases).** The Linux file is included from 1.2.0-beta.2 on. The rest of this page is about the Windows app.
+
+## On Windows
+
+Stack upload over download, put CPU beside RAM, or arrange any of the twelve readings across up to four rows. Click the transparent strip for a dashboard with recent trends.
 
 [Download the Windows portable ZIP](https://github.com/saad-rafeque/QuietMetrics/releases/latest/download/QuietMetrics-portable.zip) · [Release notes](https://github.com/saad-rafeque/QuietMetrics/releases) · [Contributing](https://github.com/saad-rafeque/QuietMetrics/blob/main/CONTRIBUTING.md)
 
@@ -33,7 +48,7 @@ The executable is unsigned. A downloaded copy can trigger Windows reputation che
 
 **Appearance** controls text size, icon size, horizontal spacing, horizontal offset and short labels. The strip has a transparent background; the Windows taskbar shows through. Panels follow Windows' system theme, transparency and animation preferences. Native glass is used where the OS supports it, with a styled fallback elsewhere.
 
-**Layout** provides a drag-and-drop grid, arrow controls, one to four rows, horizontal and vertical spacing, left/center/right alignment, and horizontal/vertical offsets. Dropping a reading onto an occupied cell swaps their positions. The **Stacked pairs** preset puts CPU over RAM beside upload over download. The **Single row** preset restores a horizontal strip. More rows reduce the rendered text and icon size as needed to fit the taskbar's height. Empty columns can be used as spacers, but consume available taskbar width.
+**Layout** provides a drag-and-drop grid, arrow controls, one to four rows, horizontal and vertical spacing, left/center/right alignment, and horizontal/vertical offsets. Dropping a reading onto an occupied cell swaps their positions. The **Stacked pairs** preset puts CPU over RAM beside upload over download. The **Single row** preset restores a horizontal strip. More rows reduce the rendered text and icon size as needed to fit the taskbar's height. Rows and columns without a visible reading take no space.
 
 **Metrics** has independent switches for all twelve taskbar readings:
 
@@ -66,7 +81,7 @@ The dashboard's **Hottest sensor** row covers the whole computer and needs one o
 
 ## Placement and recovery
 
-QuietMetrics finds free taskbar space and keeps the strip within that space. Offsets cannot force readings outside a detected safe gap. When a full layout will not fit, it shows the columns that fit with an overflow indicator, or hides the strip if there is no usable room. The dashboard remains accessible through the tray icon.
+QuietMetrics finds free taskbar space and keeps the strip within that space. Offsets cannot force readings outside a detected safe gap. When a full layout will not fit, it closes up the columns first, then shows the columns that fit with an overflow indicator, or hides the strip if there is no usable room. While the Start menu or Search is open, Windows draws its taskbar over every other window, so the readings disappear until you close it. The dashboard remains accessible through the tray icon.
 
 The strip is a separate overlay and does **not** reserve room from Windows. Taskbar buttons, notification controls and other taskbar overlays can change while it is running. Geometry checks, event notifications and accessibility scans update placement; unknown or stale geometry is treated conservatively. See [the collision design and limits](docs/DEVELOPMENT.md#taskbar-placement) and [overlap troubleshooting](docs/TESTING.md#readings-overlap-another-application).
 

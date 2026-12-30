@@ -136,6 +136,7 @@ internal static class DesktopTrial {
         Resolution(1920,1080);string part=args[2];
         if(part=="dynamic")Dynamic();else if(part=="settings")SettingsRun();
         else{var cases=File.ReadAllLines(args[1]).Where(x=>x.Contains("|")).ToArray();foreach(var line in cases){int cut=line.IndexOf('|');Case(line.Substring(0,cut).Trim(),line.Substring(cut+1).Trim());}
+            Resolution(1366,768);foreach(var line in cases){int cut=line.IndexOf('|');Case(line.Substring(0,cut).Trim()+"-small",line.Substring(cut+1).Trim());}Resolution(1920,1080);
             foreach(int scale in new[]{125,150,200}){Scale(scale);foreach(var line in cases.Where(x=>x.StartsWith("default")||x.StartsWith("big-text"))){int cut=line.IndexOf('|');Case(line.Substring(0,cut).Trim()+"-"+scale,line.Substring(cut+1).Trim());}}}
         Console.WriteLine(failures+" failures");return failures==0?0:1;
     }
