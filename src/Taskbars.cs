@@ -187,6 +187,7 @@ internal sealed class TaskbarLocator : IDisposable {
     internal static bool Fullscreen(Screen screen){
         IntPtr hwnd=Native.GetForegroundWindow();string cls=Native.ClassName(hwnd);
         if(cls=="Progman"||cls=="WorkerW"||cls=="Shell_TrayWnd"||cls=="Shell_SecondaryTrayWnd")return false;
+        if(CollisionGeometry.IsMaximizedNotFullscreen(CollisionNative.IsZoomed(hwnd),CollisionNative.Style(hwnd),cls))return false;
         Native.Rect r;if(Native.DwmGetWindowAttribute(hwnd,9,out r,Marshal.SizeOf(typeof(Native.Rect)))!=0&&!Native.GetWindowRect(hwnd,out r))return false;
         Rectangle b=screen.Bounds;return r.Left<=b.Left&&r.Top<=b.Top&&r.Right>=b.Right&&r.Bottom>=b.Bottom;
     }

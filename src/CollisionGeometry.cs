@@ -17,6 +17,9 @@ internal static class CollisionGeometry {
     internal static bool IsForegroundFullscreen(CollisionWindow window,IntPtr foreground,Rectangle monitor){
         return foreground!=IntPtr.Zero&&window.Handle==foreground&&monitor.Width>0&&monitor.Height>0&&window.Bounds.Width>0&&window.Bounds.Height>0&&window.Bounds.Contains(monitor);
     }
+    // With an auto-hide taskbar, an ordinary maximized window covers the monitor too.
+    // Fullscreen apps drop the caption; store apps keep one in their frame window.
+    internal static bool IsMaximizedNotFullscreen(bool zoomed,long style,string cls){return zoomed&&(style&0xC00000)==0xC00000&&cls!="ApplicationFrameWindow";}
     internal static bool IsEmbeddedObstacle(CollisionWindow child,uint ownProcess){
         if(child.Process==ownProcess)return false;
         // These are shell layout containers, not occupied controls. Accessibility
@@ -130,10 +133,12 @@ internal static class CollisionNative {
     [DllImport("user32.dll")] internal static extern bool EnumChildWindows(IntPtr hwnd,Native.EnumWindowProc callback,IntPtr data);
     [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint process);
     [DllImport("user32.dll")] internal static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] internal static extern bool IsZoomed(IntPtr hwnd);
     [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int GetWindowLong32(IntPtr hwnd,int index);
     [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")] static extern IntPtr GetWindowLong64(IntPtr hwnd,int index);
     [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")] static extern int GetCloaked(IntPtr hwnd,int attribute,out int value,int size);
     internal static bool Topmost(IntPtr hwnd){long style=IntPtr.Size==8?GetWindowLong64(hwnd,-20).ToInt64():GetWindowLong32(hwnd,-20);return (style&8)!=0;}
+    internal static long Style(IntPtr hwnd){return IntPtr.Size==8?GetWindowLong64(hwnd,-16).ToInt64():GetWindowLong32(hwnd,-16);}
     internal static bool IsCloaked(IntPtr hwnd){int value;return GetCloaked(hwnd,14,out value,4)==0&&value!=0;}
 }
 }

@@ -18,11 +18,17 @@ internal sealed class StripDrawing : IDisposable {
             float fit=Math.Min(1,Math.Max(1,availableHeight-2*Padding)/(p.LayoutRows*natural+(p.LayoutRows-1)*p.RowSpacing*dpi));
             Font=Theme.Font(p.FontSize*dpi*fit);IconSize=p.IconSize*dpi*fit;TextGap=6*dpi*fit;float rowHeight=Math.Max(Font.GetHeight(g),IconSize);
             Plan=MetricLayout.Measure(p,id=>{
-                string value=id=="cpu"||id=="ram"||id=="page"||id=="gpu"||id=="disk"?"100%":id=="used"||id=="free"?"1023 MiB":p.NetworkUnits=="bits"&&(id=="up"||id=="down")?"999 Mbps":"999 MB/s";
-                if(p.ShowLabels)value=Catalog.ShortName(id)+" "+value;
-                return (float)Math.Ceiling(g.MeasureString(value,Font,int.MaxValue,StringFormat.GenericTypographic).Width)+IconSize+TextGap;
+                return (float)Math.Ceiling(Widest(id,p).Max(x=>g.MeasureString(p.ShowLabels?Catalog.ShortName(id)+" "+x:x,Font,int.MaxValue,StringFormat.GenericTypographic).Width))+1+IconSize+TextGap;
             },rowHeight,p.Spacing*dpi,p.RowSpacing*dpi*fit,64*dpi);
         }
+    }
+    // "99.9 MB/s" is wider than "999 MB/s", and unit prefixes differ in width.
+    static IEnumerable<string> Widest(string id,Preferences p){
+        if(id=="gputemp")return new[]{Catalog.Temperature(100)};
+        if(id=="used"||id=="free")return from unit in new[]{1024d,1048576d,1073741824d,1099511627776d} from n in new[]{99.9,1023} select Catalog.Capacity(n*unit);
+        bool network=id=="up"||id=="down",bits=network&&p.NetworkUnits=="bits";
+        if(network||id=="read"||id=="write")return (from unit in new[]{1d,1e3,1e6,1e9} from n in new[]{99.9,999} select Catalog.Rate(bits?n*unit/8:n*unit,bits)).Concat(network?new[]{"Offline"}:new string[0]);
+        return new[]{"100%"};
     }
     internal Bitmap Render(int width,int height,Snapshot s,Preferences p){
         var bitmap=new Bitmap(width,height,PixelFormat.Format32bppPArgb);HitAreas.Clear();
@@ -38,7 +44,7 @@ internal sealed class StripDrawing : IDisposable {
     public void Dispose(){Font.Dispose();}
 }
 internal sealed class TaskbarForm : Form {
-    readonly MonitorContext context;readonly ToolTip tip=new ToolTip();
+    readonly MonitorContext context;readonly ToolTip tip=new ToolTip{ShowAlways=true};
     Preferences prefs,lastPreferences;Snapshot sample=new Snapshot(),rendered;
     StripDrawing drawing;Rectangle renderedBounds;bool lastDark,lastFresh;float lastScale;int lastHeight;string hoverId;
     internal readonly string Device;
@@ -74,8 +80,8 @@ internal sealed class TaskbarForm : Form {
         bool fresh=s.Fresh;if(!wasVisible||!ReferenceEquals(rendered,s)||renderedBounds!=target||lastDark!=Theme.Dark||lastFresh!=fresh){RenderLayer();rendered=s;renderedBounds=target;lastDark=Theme.Dark;lastFresh=fresh;AccessibleName=string.Join(" · ",p.Metrics.Select(id=>Catalog.Items.First(m=>m.Id==id).Name+": "+Catalog.StripValue(id,s,p)))+". Click for details.";}
     }
     void HoverMetric(object sender,MouseEventArgs e){
-        if(drawing==null)return;var hit=drawing.HitAreas.FirstOrDefault(x=>x.Item1.Contains(e.Location));string id=hit==null?"overflow":hit.Item2;if(id==hoverId)return;hoverId=id;var metric=Catalog.Items.FirstOrDefault(x=>x.Id==id);
-        tip.SetToolTip(this,metric==null?"More readings · click for the dashboard":metric.Name+": "+Catalog.StripValue(id,sample,prefs)+" · sampled "+sample.Time.ToString("HH:mm:ss")+"\nClick for details · Right-click for settings");
+        if(drawing==null)return;var hit=drawing.HitAreas.FirstOrDefault(x=>x.Item1.Contains(e.Location));string id=hit==null?"":hit.Item2;if(id==hoverId)return;hoverId=id;var metric=Catalog.Items.FirstOrDefault(x=>x.Id==id);
+        tip.SetToolTip(this,metric==null?(id=="overflow"?"More readings · click for the dashboard":"QuietMetrics · click for the dashboard"):metric.Name+": "+Catalog.StripValue(id,sample,prefs)+" · sampled "+sample.Time.ToString("HH:mm:ss")+"\nClick for details · Right-click for settings");
     }
     void RenderLayer(){
         using(var bitmap=drawing.Render(Width,Height,sample,prefs)){

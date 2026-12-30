@@ -30,7 +30,7 @@ internal static class AuditChecks {
             var p=new Preferences{NetworkUnits=units,ShowLabels=labels,Metrics=Catalog.Items.Select(x=>x.Id).ToList()};p.Normalize();
             using(var drawing=new StripDrawing(p,1f,48))using(var bitmap=new Bitmap(1,1))using(var g=Graphics.FromImage(bitmap))foreach(double value in values){
                 double percent=Math.Min(100,value);
-                var sample=new Snapshot{Status="Live",NetworkState=NetworkReadingState.Live,Cpu=percent,Ram=percent,Page=percent,Gpu=percent,Disk=percent,Read=value,Write=value,Up=value,Down=value,StorageTotal=value*2,StorageFree=value};
+                var sample=new Snapshot{Status="Live",NetworkState=NetworkReadingState.Live,Cpu=percent,Ram=percent,Page=percent,Gpu=percent,GpuTemp=Math.Min(150,value),Disk=percent,Read=value,Write=value,Up=value,Down=value,StorageTotal=value*2,StorageFree=value};
                 foreach(var cell in drawing.Plan.Cells){
                     string text=(labels?Catalog.ShortName(cell.Id)+" ":"")+Catalog.StripValue(cell.Id,sample,p);
                     float needed=g.MeasureString(text,drawing.Font,int.MaxValue,StringFormat.GenericTypographic).Width,room=cell.Bounds.Width-drawing.IconSize-drawing.TextGap;

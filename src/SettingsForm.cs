@@ -13,7 +13,7 @@ internal sealed class SettingsForm : GlassWindow {
     bool saved;
     public SettingsForm(MonitorContext ctx){
         context=ctx;original=ctx.Preferences.Copy();draft=original.Copy();draft.StartWithWindows=Config.StartupEnabled();
-        Title="QuietMetrics · Settings";Width=640;Height=720;WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        Title="QuietMetrics · Settings";Width=640;Height=Math.Min(720,SystemParameters.WorkArea.Height);WindowStartupLocation=WindowStartupLocation.CenterScreen;
         var root=new DockPanel();Surface.Child=root;var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);top.Children.Add(Header("Make it yours","QUIETMETRICS  /  PREFERENCES"));
         var nav=new Grid{Margin=new Thickness(0,0,0,22)};for(int i=0;i<4;i++)nav.ColumnDefinitions.Add(new ColumnDefinition());string[] labels={"Appearance","Layout","Metrics","Behavior"};
         for(int i=0;i<4;i++){int tab=i;var b=Glass.Button(labels[i],delegate{ShowTab(tab);});b.Margin=new Thickness(i==0?0:4,0,i==3?0:4,0);tabs.Add(b);Grid.SetColumn(b,i);nav.Children.Add(b);}top.Children.Add(nav);

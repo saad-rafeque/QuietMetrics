@@ -52,6 +52,10 @@ internal static class Native {
     [DllImport("pdh.dll", CharSet=CharSet.Unicode)] internal static extern uint PdhGetFormattedCounterArray(IntPtr counter, uint format, ref uint size, out uint count, IntPtr buffer);
     [DllImport("pdh.dll")] internal static extern uint PdhCloseQuery(IntPtr query);
     internal static string ClassName(IntPtr hwnd) { var b=new StringBuilder(256); GetClassName(hwnd,b,b.Capacity); return b.ToString(); }
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point point,uint flags);
+    [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr monitor,int type,out uint x,out uint y);
+    // Scale of the monitor that a window is about to move to.
+    internal static float MonitorScale(System.Drawing.Point point,IntPtr fallback){try{uint x,y;if(GetDpiForMonitor(MonitorFromPoint(new Point(point.X,point.Y),2),0,out x,out y)==0&&x>0)return Math.Max(1,x/96f);}catch(DllNotFoundException){}catch(EntryPointNotFoundException){}return Scale(fallback);}
     internal static float Scale(IntPtr hwnd) { try { return Math.Max(1, GetDpiForWindow(hwnd)/96f); } catch (EntryPointNotFoundException) { return 1; } }
 }
 
@@ -60,28 +64,37 @@ internal sealed class Counters : IDisposable {
     int samples;
     bool collected;
     internal bool Ready {get{return collected&&samples>=2;}}
-    internal int Count {get{return handles.Count;}}
     readonly Dictionary<string,IntPtr> handles=new Dictionary<string,IntPtr>();
     public Counters() { Native.PdhOpenQuery(null,IntPtr.Zero,out query); }
     public void Add(string key,string path) { IntPtr h; if(query!=IntPtr.Zero && Native.PdhAddEnglishCounter(query,path,IntPtr.Zero,out h)==0) handles[key]=h; }
     public bool Collect() { collected=query!=IntPtr.Zero&&Native.PdhCollectQueryData(query)==0;samples=collected?Math.Min(2,samples+1):0;return collected; }
     public double Read(string key) { IntPtr h; uint type; Native.CounterValue v; if(!collected||!handles.TryGetValue(key,out h) || Native.PdhGetFormattedCounterValue(h,0x200,out type,out v)!=0 || v.Status>1 || double.IsNaN(v.Value) || double.IsInfinity(v.Value)||v.Value<0) return double.NaN; return v.Value; }
     public double Gpu() {
-        IntPtr h; if(!Ready||!handles.TryGetValue("gpu",out h)) return double.NaN;
+        if(!Ready)return double.NaN;
+        var engines=new Dictionary<string,double>();
+        foreach(var item in ReadAll("gpu")) {
+            int start=item.Key.IndexOf("luid_",StringComparison.Ordinal);if(start<0) continue;
+            string key=item.Key.Substring(start); double old; engines.TryGetValue(key,out old); engines[key]=old+item.Value;
+        }
+        double max=double.NaN; foreach(double n in engines.Values) if(double.IsNaN(max)||n>max) max=n;
+        return Math.Min(100,Math.Max(0,max));
+    }
+    // Every valid instance of a wildcard counter.
+    internal List<KeyValuePair<string,double>> ReadAll(string key) {
+        var result=new List<KeyValuePair<string,double>>();
+        IntPtr h; if(!collected||!handles.TryGetValue(key,out h)) return result;
         uint bytes=0,count; Native.PdhGetFormattedCounterArray(h,0x200|0x8000,ref bytes,out count,IntPtr.Zero);
-        if(bytes==0 || bytes>16*1024*1024) return double.NaN;
+        if(bytes==0 || bytes>16*1024*1024) return result;
         IntPtr buffer=Marshal.AllocHGlobal((int)bytes);
         try {
-            if(Native.PdhGetFormattedCounterArray(h,0x200|0x8000,ref bytes,out count,buffer)!=0) return double.NaN;
-            var engines=new Dictionary<string,double>(); int stride=Marshal.SizeOf(typeof(Native.CounterItem));
+            if(Native.PdhGetFormattedCounterArray(h,0x200|0x8000,ref bytes,out count,buffer)!=0) return result;
+            int stride=Marshal.SizeOf(typeof(Native.CounterItem));
             for(int i=0;i<count;i++) {
                 var item=(Native.CounterItem)Marshal.PtrToStructure(IntPtr.Add(buffer,i*stride),typeof(Native.CounterItem));
                 if(item.Value.Status>1||double.IsNaN(item.Value.Value)||double.IsInfinity(item.Value.Value)||item.Value.Value<0) continue;
-                string name=Marshal.PtrToStringUni(item.Name); int start=name.IndexOf("luid_",StringComparison.Ordinal);
-                if(start<0) continue; string key=name.Substring(start); double old; engines.TryGetValue(key,out old); engines[key]=old+item.Value.Value;
+                result.Add(new KeyValuePair<string,double>(Marshal.PtrToStringUni(item.Name),item.Value.Value));
             }
-            double max=double.NaN; foreach(double n in engines.Values) if(double.IsNaN(max)||n>max) max=n;
-            return Math.Min(100,Math.Max(0,max));
+            return result;
         } finally { Marshal.FreeHGlobal(buffer); }
     }
     public void Dispose() { if(query!=IntPtr.Zero) { Native.PdhCloseQuery(query); query=IntPtr.Zero; } }

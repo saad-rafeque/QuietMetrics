@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Management;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -14,30 +16,53 @@ internal sealed class Snapshot {
     public int Generation;
     public string Status="Warming up";
     public bool Fresh {get{return ReadingValidity.Fresh(Stamp,Native.Now);}}
-    public double Cpu=double.NaN,Ram=double.NaN,Page=double.NaN,Disk=double.NaN,Read=double.NaN,Write=double.NaN,Up=double.NaN,Down=double.NaN,Gpu=double.NaN;
+    public double Cpu=double.NaN,Ram=double.NaN,Page=double.NaN,Disk=double.NaN,Read=double.NaN,Write=double.NaN,Up=double.NaN,Down=double.NaN,Gpu=double.NaN,GpuTemp=double.NaN;
     public double RamUsed=double.NaN,RamTotal=double.NaN,StorageFree=double.NaN,StorageTotal=double.NaN;
+    public GpuReading[] Gpus=new GpuReading[0];
     public string Adapter="Detecting connection…",Temperature="Unavailable — no sensor provider";
     public NetworkReadingState NetworkState=NetworkReadingState.WarmingUp;
 }
-internal sealed class SensorReading {internal long Stamp;internal int Generation;internal string Text;}
+internal sealed class SensorReading {internal long Stamp;internal int Generation;internal string Text;internal SensorValue[] Values;}
+internal sealed class GpuState {internal long Stamp;internal int Generation;internal GpuReading[] Gpus;}
+// Each group keeps its own query. A counter that this computer lacks, such as the
+// pagefile, is retried without discarding the baselines of the other groups.
+internal sealed class CounterGroup : IDisposable {
+    readonly string[] keys,paths;Counters counters;long nextRetry;
+    internal CounterGroup(params string[] pairs){keys=pairs.Where((x,i)=>i%2==0).ToArray();paths=pairs.Where((x,i)=>i%2==1).ToArray();}
+    internal bool Ready {get{return counters!=null&&counters.Ready;}}
+    internal void Sample(bool wanted,long now){
+        if(!wanted){Dispose();return;}
+        if(counters!=null&&now>=nextRetry)Dispose();
+        if(counters==null){counters=new Counters();for(int i=0;i<keys.Length;i++)counters.Add(keys[i],paths[i]);nextRetry=now+30000;}
+        counters.Collect();if(keys.All(x=>!double.IsNaN(counters.Read(x))))nextRetry=now+30000;
+    }
+    internal double Read(string key){return counters==null?double.NaN:counters.Read(key);}
+    public void Dispose(){if(counters!=null){counters.Dispose();counters=null;}}
+}
 internal sealed class Sampler : IDisposable {
     readonly object gate=new object();
     readonly object publication=new object();
     readonly SampleWindow continuity=new SampleWindow();
     readonly bool wideCpu=Native.GetActiveProcessorCount(0xffff)>64;
-    Counters core,gpu;
+    readonly CounterGroup cpuCounters=new CounterGroup("cpu",@"\Processor Information(_Total)\% Processor Time");
+    readonly CounterGroup pageCounters=new CounterGroup("page",@"\Paging File(_Total)\% Usage");
+    readonly CounterGroup diskCounters=new CounterGroup("idle",@"\PhysicalDisk(_Total)\% Idle Time","read",@"\PhysicalDisk(_Total)\Disk Read Bytes/sec","write",@"\PhysicalDisk(_Total)\Disk Write Bytes/sec");
+    Counters gpu,gpuMemory;
+    readonly GpuProbe gpuProbe=new GpuProbe();
     System.Threading.Timer timer;
     volatile bool disposed,paused;
     internal volatile bool DetailsOpen;
     internal volatile Preferences Preferences;
     internal volatile Snapshot Latest=new Snapshot();
-    long previousIdle,previousKernel,previousUser,previousReceived,previousSent,netTime,adapterStamp,nextCoreRetry,nextGpuRetry,nextSensor,nextErrorLog;
-    string previousAdapter="",coreKey="";
+    long previousIdle,previousKernel,previousUser,previousReceived,previousSent,netTime,adapterStamp,nextGpuRetry,nextSensor,nextGpuRead,nextErrorLog;
+    string previousAdapter="";
     NetworkInterface cachedAdapter;
     uint cachedIndex;
     bool cachedV6;
-    int generation,resetPending=1,networkResetPending,sensorBusy;
+    int generation,resetPending=1,networkResetPending,sensorBusy,gpuBusy;
+    bool gpuProbeUsed;
     volatile SensorReading sensorReading;
+    volatile GpuState gpuState;
     public Sampler(Preferences p){Preferences=p;}
     public void Start(){if(timer==null)timer=new System.Threading.Timer(Tick,null,0,1000);}
     internal void Invalidate(){lock(publication){Interlocked.Increment(ref generation);Interlocked.Exchange(ref resetPending,1);Latest=new Snapshot{Status="Recovering",Generation=generation};}}
@@ -48,23 +73,15 @@ internal sealed class Sampler : IDisposable {
     internal void SetPaused(bool value){if(disposed)return;paused=value;lock(publication){Invalidate();Latest=new Snapshot{Status=value?"Paused":"Recovering",Generation=generation};}try{if(timer!=null)timer.Change(value?Timeout.Infinite:0,1000);}catch(ObjectDisposedException){}}
     void ResetBaselines(){
         previousIdle=previousKernel=previousUser=previousReceived=previousSent=netTime=0;previousAdapter="";cachedAdapter=null;adapterStamp=0;
-        sensorReading=null;nextSensor=nextGpuRetry=0;coreKey="";nextCoreRetry=0;
-        if(core!=null){core.Dispose();core=null;}if(gpu!=null){gpu.Dispose();gpu=null;}
-    }
-    void ConfigureCounters(string key,long now){
-        if(key==coreKey&&(core==null||now<nextCoreRetry))return;
-        if(core!=null){core.Dispose();core=null;}coreKey=key;nextCoreRetry=now+30000;
-        if(key.Length==0)return;
-        core=new Counters();
-        if(key.Contains("c"))core.Add("cpu",@"\Processor Information(_Total)\% Processor Time");
-        if(key.Contains("p"))core.Add("page",@"\Paging File(_Total)\% Usage");
-        if(key.Contains("d")){core.Add("idle",@"\PhysicalDisk(_Total)\% Idle Time");core.Add("read",@"\PhysicalDisk(_Total)\Disk Read Bytes/sec");core.Add("write",@"\PhysicalDisk(_Total)\Disk Write Bytes/sec");}
+        sensorReading=null;gpuState=null;nextSensor=nextGpuRetry=nextGpuRead=0;
+        cpuCounters.Dispose();pageCounters.Dispose();diskCounters.Dispose();
+        if(gpu!=null){gpu.Dispose();gpu=null;}if(gpuMemory!=null){gpuMemory.Dispose();gpuMemory=null;}
     }
     void Tick(object state){
         if(disposed||paused||!Monitor.TryEnter(gate))return;
         try{
             if(disposed||paused)return;
-            long now=Native.Now;bool reset;int epoch;lock(publication){epoch=generation;reset=Interlocked.Exchange(ref resetPending,0)!=0;}
+            long now=Native.Now;if(Thread.VolatileRead(ref resetPending)==0&&continuity.TooSoon(now))return;bool reset;int epoch;lock(publication){epoch=generation;reset=Interlocked.Exchange(ref resetPending,0)!=0;}
             bool continuous=continuity.Advance(now);
             if(reset||!continuous){ResetBaselines();lock(publication){if(epoch!=generation){Interlocked.Exchange(ref resetPending,1);return;}epoch=Interlocked.Increment(ref generation);}}
             var p=Preferences;bool details=DetailsOpen;
@@ -77,13 +94,9 @@ internal sealed class Sampler : IDisposable {
             var mem=new Native.Memory();mem.Length=(uint)System.Runtime.InteropServices.Marshal.SizeOf(mem);
             if(Native.GlobalMemoryStatusEx(ref mem)&&mem.TotalPhysical>0&&mem.AvailablePhysical<=mem.TotalPhysical){s.RamTotal=mem.TotalPhysical;s.RamUsed=mem.TotalPhysical-mem.AvailablePhysical;s.Ram=100*s.RamUsed/s.RamTotal;}
             bool disk=details||p.Metrics.Contains("disk")||p.Metrics.Contains("read")||p.Metrics.Contains("write"),page=details||p.Metrics.Contains("page");
-            string key=(wideCpu?"c":"")+(page?"p":"")+(disk?"d":"");ConfigureCounters(key,now);
-            if(core!=null){
-                bool collected=core.Collect();s.Page=core.Read("page");
-                if(core.Ready){s.Disk=Math.Max(0,Math.Min(100,100-core.Read("idle")));s.Read=core.Read("read");s.Write=core.Read("write");if(wideCpu)s.Cpu=core.Read("cpu");}
-                int wanted=(wideCpu?1:0)+(page?1:0)+(disk?3:0);
-                if(collected&&core.Count==wanted&&(!page||!double.IsNaN(s.Page))&&(!disk||(!double.IsNaN(s.Disk)&&!double.IsNaN(s.Read)&&!double.IsNaN(s.Write)))&&(!wideCpu||!double.IsNaN(s.Cpu)))nextCoreRetry=now+30000;
-            }
+            cpuCounters.Sample(wideCpu,now);if(wideCpu&&cpuCounters.Ready)s.Cpu=cpuCounters.Read("cpu");
+            pageCounters.Sample(page,now);s.Page=pageCounters.Read("page");
+            diskCounters.Sample(disk,now);if(diskCounters.Ready){s.Disk=Math.Max(0,Math.Min(100,100-diskCounters.Read("idle")));s.Read=diskCounters.Read("read");s.Write=diskCounters.Read("write");}
             ReadNetwork(s);
             if(details||p.Metrics.Contains("used")||p.Metrics.Contains("free")){
                 try{var drive=new DriveInfo(p.Drive);if(drive.IsReady&&drive.DriveType==DriveType.Fixed){long free=drive.TotalFreeSpace,total=drive.TotalSize;if(total>0&&free>=0&&free<=total){s.StorageFree=free;s.StorageTotal=total;}}}catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}
@@ -93,10 +106,9 @@ internal sealed class Sampler : IDisposable {
                 gpu.Collect();s.Gpu=gpu.Gpu();
                 if(!double.IsNaN(s.Gpu))nextGpuRetry=now+30000;else if(now>=nextGpuRetry){gpu.Dispose();gpu=null;}
             }else if(gpu!=null){gpu.Dispose();gpu=null;}
-            if(details){
-                if(now>=nextSensor&&Interlocked.CompareExchange(ref sensorBusy,1,0)==0){nextSensor=now+15000;ThreadPool.QueueUserWorkItem(ReadSensors,epoch);}
-                var reading=sensorReading;s.Temperature="Checking sensors…";if(reading!=null&&reading.Generation==epoch&&now>=reading.Stamp&&now-reading.Stamp<=30000)s.Temperature=reading.Text+(reading.Text.StartsWith("Unavailable")?"":" · "+((now-reading.Stamp)/1000)+"s ago");
-            }
+            if(details){if(gpuMemory==null){gpuMemory=new Counters();gpuMemory.Add("memory",@"\GPU Adapter Memory(*)\Dedicated Usage");}gpuMemory.Collect();}
+            else if(gpuMemory!=null){gpuMemory.Dispose();gpuMemory=null;}
+            ReadGpuDetails(s,now,epoch,details||p.Metrics.Contains("gputemp"),details);
             lock(publication)if(!disposed&&!paused&&epoch==generation){
                 if(Native.Now-now>2500){Latest=new Snapshot{Stamp=now,Status="Delayed",Generation=epoch};Interlocked.Exchange(ref resetPending,1);}
                 else Latest=s;
@@ -125,20 +137,39 @@ internal sealed class Sampler : IDisposable {
             previousAdapter=selected.Id;previousReceived=stats.BytesReceived;previousSent=stats.BytesSent;netTime=now;
         }catch(NetworkInformationException){s.Adapter="Network counters unavailable";s.NetworkState=NetworkReadingState.Unavailable;previousAdapter="";cachedAdapter=null;netTime=0;}
     }
+    // Driver and WMI calls can stall, so they run on at most one worker each and
+    // the tick only picks up finished, recent results of its own generation.
+    void ReadGpuDetails(Snapshot s,long now,int epoch,bool wanted,bool details){
+        if(wanted&&now>=nextGpuRead&&Interlocked.CompareExchange(ref gpuBusy,1,0)==0){nextGpuRead=now+1900;gpuProbeUsed=true;ThreadPool.QueueUserWorkItem(ReadGpus,epoch);}
+        else if(!wanted&&gpuProbeUsed&&Interlocked.CompareExchange(ref gpuBusy,1,0)==0){gpuProbeUsed=false;gpuState=null;nextGpuRead=0;ThreadPool.QueueUserWorkItem(ReleaseGpus);}
+        var state=gpuState;var gpus=wanted&&state!=null&&state.Generation==epoch&&now-state.Stamp<=6000?state.Gpus:new GpuReading[0];
+        bool missing=gpus.Any(x=>double.IsNaN(x.Temperature));var reading=sensorReading;bool provider=reading!=null&&reading.Values.Length>0;
+        if((details||missing)&&now>=nextSensor&&Interlocked.CompareExchange(ref sensorBusy,1,0)==0){nextSensor=now+(provider&&missing?5000:details?15000:60000);ThreadPool.QueueUserWorkItem(ReadSensors,epoch);}
+        bool current=reading!=null&&reading.Generation==epoch&&now-reading.Stamp<=30000;
+        if(details){s.Temperature="Checking sensors…";if(current)s.Temperature=reading.Text+(reading.Text.StartsWith("Unavailable")?"":" · "+Math.Max(0,(now-reading.Stamp)/1000)+"s ago");}
+        if(missing&&current)gpus=SensorProvider.FillMissing(gpus,reading.Values);
+        if(gpuMemory!=null){var used=gpuMemory.ReadAll("memory");gpus=gpus.Select(x=>{var mine=used.Where(y=>y.Key.StartsWith(x.Luid,StringComparison.OrdinalIgnoreCase)).ToArray();if(mine.Length==0)return x;var copy=x.Copy();copy.MemoryUsed=mine.Sum(y=>y.Value);return copy;}).ToArray();}
+        s.Gpus=gpus;var primary=GpuReading.Primary(gpus);if(primary!=null)s.GpuTemp=primary.Temperature;
+    }
+    void ReadGpus(object state){
+        int epoch=(int)state;long started=Native.Now;
+        try{var gpus=gpuProbe.Read();if(!disposed&&!paused&&epoch==generation)gpuState=new GpuState{Stamp=started,Generation=epoch,Gpus=gpus};}
+        catch(Exception ex){nextGpuRead=Native.Now+60000;if(!disposed)Config.Log(ex);}
+        finally{if(disposed)gpuProbe.Dispose();Interlocked.Exchange(ref gpuBusy,0);}
+    }
+    void ReleaseGpus(object state){try{gpuProbe.Dispose();}finally{Interlocked.Exchange(ref gpuBusy,0);}}
     void ReadSensors(object state){
-        int epoch=(int)state;long started=Native.Now;string text="Unavailable — no sensor provider";
+        int epoch=(int)state;long started=Native.Now;string text="Unavailable — no sensor provider";var values=new List<SensorValue>();
         try{
             foreach(string ns in new[]{@"root\LibreHardwareMonitor",@"root\OpenHardwareMonitor"}){
                 try{
                     var options=new EnumerationOptions{Timeout=TimeSpan.FromSeconds(2),ReturnImmediately=true};
-                    using(var search=new ManagementObjectSearcher(ns,"SELECT Name, Value FROM Sensor WHERE SensorType = 'Temperature'",options))using(var found=search.Get()){
-                        string best="";double max=double.MinValue;
-                        foreach(ManagementObject sensor in found)using(sensor){double value=Convert.ToDouble(sensor["Value"]);if(!double.IsNaN(value)&&!double.IsInfinity(value)&&value>=-273.15&&value<=1000&&value>max){max=value;best=Convert.ToString(sensor["Name"]);}}
-                        if(max>double.MinValue){text=best+"  "+max.ToString("0")+" °C";break;}
-                    }
+                    using(var search=new ManagementObjectSearcher(ns,"SELECT Name, Identifier, Value FROM Sensor WHERE SensorType = 'Temperature'",options))using(var found=search.Get())
+                        foreach(ManagementObject sensor in found)using(sensor){object raw=sensor["Value"];if(raw!=null)values.Add(new SensorValue{Name=Convert.ToString(sensor["Name"]),Identifier=Convert.ToString(sensor["Identifier"]),Value=Convert.ToDouble(raw)});}
                 }catch(ManagementException){}catch(UnauthorizedAccessException){}catch(System.Runtime.InteropServices.COMException){}
+                var hottest=SensorProvider.Hottest(values);if(hottest!=null){text=hottest.Name+"  "+Catalog.Temperature(hottest.Value);break;}
             }
-            if(!disposed&&!paused&&epoch==generation)sensorReading=new SensorReading{Stamp=started,Generation=epoch,Text=text};
+            if(!disposed&&!paused&&epoch==generation)sensorReading=new SensorReading{Stamp=started,Generation=epoch,Text=text,Values=values.ToArray()};
         }catch(Exception ex){if(!disposed)Config.Log(ex);}finally{Interlocked.Exchange(ref sensorBusy,0);}
     }
     public void Dispose(){disposed=true;if(timer!=null)timer.Dispose();if(Monitor.TryEnter(gate,250)){try{ResetBaselines();}finally{Monitor.Exit(gate);}}}

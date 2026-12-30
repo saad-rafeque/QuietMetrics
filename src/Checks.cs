@@ -11,7 +11,7 @@ internal static class Checks {
     public static int Run(){
         var results=new List<string>();
         try {
-            results.AddRange(CollisionChecks.Run());results.AddRange(LayoutChecks.Run());
+            results.AddRange(CollisionChecks.Run());results.AddRange(LayoutChecks.Run());results.AddRange(GpuChecks.Run());
             Require(Catalog.Percent(double.NaN)=="—","Missing readings must not look like zero");
             Require(Catalog.Rate(125000,true)=="1 Mbps","Bits/bytes conversion");
             Require(Catalog.Rate(125000,false)=="125 KB/s","Decimal byte units");results.Add("PASS: units and unavailable values");
@@ -56,7 +56,7 @@ internal static class Checks {
                 }
                 results.Add("PASS: burst and repeated network notifications preserve CPU/RAM and an unchanged adapter baseline");
                 sampler.SetPaused(true);var paused=sampler.Latest;Thread.Sleep(1200);Require(ReferenceEquals(paused,sampler.Latest)&&double.IsNaN(paused.Cpu),"Suspended sampler must stop and clear readings");
-                sampler.SetPaused(false);WaitFor(()=>sampler.Latest.Status=="Warming up",1500);var warming=sampler.Latest;Require(double.IsNaN(warming.Cpu)&&double.IsNaN(warming.Up)&&double.IsNaN(warming.Down)&&double.IsNaN(warming.Read)&&double.IsNaN(warming.Write)&&double.IsNaN(warming.Gpu),"No rates may cross suspend/resume");WaitFor(()=>sampler.Latest.Status=="Live"&&!double.IsNaN(sampler.Latest.Cpu),3500);
+                sampler.SetPaused(false);WaitFor(()=>sampler.Latest.Status=="Warming up",1500);var warming=sampler.Latest;Require(double.IsNaN(warming.Cpu)&&double.IsNaN(warming.Up)&&double.IsNaN(warming.Down)&&double.IsNaN(warming.Read)&&double.IsNaN(warming.Write)&&double.IsNaN(warming.Gpu)&&double.IsNaN(warming.GpuTemp),"No rates may cross suspend/resume");WaitFor(()=>sampler.Latest.Status=="Live"&&!double.IsNaN(sampler.Latest.Cpu),3500);
                 for(int i=0;i<3;i++){sampler.Invalidate();Require(double.IsNaN(sampler.Latest.Cpu),"Recovery clears cached values");WaitFor(()=>sampler.Latest.Status=="Live"&&!double.IsNaN(sampler.Latest.Cpu),4000);}
                 sampler.DetailsOpen=false;WaitFor(()=>!ReferenceEquals(sampler.Latest,warming)&&double.IsNaN(sampler.Latest.Gpu)&&double.IsNaN(sampler.Latest.Disk)&&double.IsNaN(sampler.Latest.StorageTotal),2500);
                 results.Add("PASS: live suspend/resume handler, warm-up suppression, repeated recovery, hidden disk/GPU/storage stop");
@@ -69,7 +69,7 @@ internal static class Checks {
     public static int Diagnose(){
         using(var locator=new TaskbarLocator())using(var sampler=new Sampler(new Preferences())) {
             sampler.DetailsOpen=true;sampler.Start();Thread.Sleep(6500);var s=sampler.Latest;
-            var info=new{time=s.Time,os=Environment.OSVersion.ToString(),cpu=Safe(s.Cpu),ram=Safe(s.Ram),pagefile=Safe(s.Page),disk=Safe(s.Disk),read=Safe(s.Read),write=Safe(s.Write),upload=Safe(s.Up),download=Safe(s.Down),gpu=Safe(s.Gpu),sensors=s.Temperature,adapter=s.Adapter,taskbars=locator.Spaces.Select(x=>new{screen=x.Screen,bounds=x.Bounds.ToString(),scale=x.Scale,gaps=x.Gaps.Select(y=>y.ToString()).ToArray()}).ToArray()};
+            var info=new{time=s.Time,os=Environment.OSVersion.ToString(),cpu=Safe(s.Cpu),ram=Safe(s.Ram),pagefile=Safe(s.Page),disk=Safe(s.Disk),read=Safe(s.Read),write=Safe(s.Write),upload=Safe(s.Up),download=Safe(s.Down),gpu=Safe(s.Gpu),gpuTemperature=Safe(s.GpuTemp),gpus=s.Gpus.Select(x=>new{name=x.Name,vendor=x.Vendor.ToString("X4"),temperature=Safe(x.Temperature),fanRpm=Safe(x.FanRpm),powerPercent=Safe(x.PowerPercent),memoryUsed=Safe(x.MemoryUsed),memoryTotal=Safe(x.MemoryTotal),source=x.Source}).ToArray(),sensors=s.Temperature,adapter=s.Adapter,taskbars=locator.Spaces.Select(x=>new{screen=x.Screen,bounds=x.Bounds.ToString(),scale=x.Scale,gaps=x.Gaps.Select(y=>y.ToString()).ToArray()}).ToArray()};
             Write("diagnostics.json",new JavaScriptSerializer().Serialize(info));return 0;
         }
     }
