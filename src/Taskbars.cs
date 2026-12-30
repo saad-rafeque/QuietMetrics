@@ -22,7 +22,8 @@ internal sealed class TaskbarSpace {
     internal bool FreshAt(long now){return !Invalidated&&Stamp>0&&now>=Stamp&&now-Stamp<=MaximumAge;}
 }
 
-internal enum StripState {Clear,Checking,Blocked}
+// Lifted: the taskbar is above every normal window because Start or Search is open.
+internal enum StripState {Clear,Checking,Blocked,Lifted}
 internal sealed class TaskbarLocator : IDisposable {
     const int PollInterval=500,ScanInterval=1000,MinimumScanInterval=250;
     readonly object gate=new object();
@@ -51,10 +52,12 @@ internal sealed class TaskbarLocator : IDisposable {
             if(changed){lock(gate){if(disposed||paused)return StripState.Blocked;scene=observed;refreshRequested=true;InvalidateLocked();}ChangeTimer(0);}
             var bar=observed.Bars.FirstOrDefault(x=>x.Handle==space.Handle);
             if(bar==null||!bar.Bounds.Contains(target))return StripState.Blocked;
+            if(observed.TopLevelWindows.Any(x=>x.Handle==bar.Handle&&x.Order<0))return StripState.Lifted;
             int padding=(int)Math.Ceiling(8*bar.Scale);var expanded=target;expanded.Inflate(padding,padding);
             if(bar.Obstacles.Any(x=>CollisionGeometry.Intersects(expanded,x)))return StripState.Blocked;
             raise=CollisionGeometry.IsAbove(space.Handle,strip,observed.TopLevelWindows);
-            if(changed||!space.IsFresh||bar.Bounds!=space.Bounds)return StripState.Checking;
+            // No free area at all usually means that the taskbar could not be read just now.
+            if(changed||!space.IsFresh||bar.Bounds!=space.Bounds||space.Gaps.Count==0)return StripState.Checking;
             return space.Gaps.Any(x=>x.Contains(target))?StripState.Clear:StripState.Blocked;
         }catch(Exception ex){RequestRefresh();LogLimited(ex);return StripState.Blocked;}
     }

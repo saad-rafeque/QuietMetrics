@@ -101,7 +101,7 @@ internal sealed class TaskbarForm : Form {
         int left=p.Alignment=="left"?gap.Left:p.Alignment=="center"?gap.Left+(gap.Width-width)/2:gap.Right-width;
         int top=gap.Top+(gap.Height-height)/2;left=Math.Max(gap.Left,Math.Min(gap.Right-width,left+p.Offset));top=Math.Max(gap.Top,Math.Min(gap.Bottom-height,top+p.VerticalOffset));target=new Rectangle(left,top,width,height);}
         if(target.Width<24*space.Scale||target.Height<8*space.Scale){Hide();return;}
-        bool raise;var state=context.CheckStrip(space,target,Handle,out raise);if(state==StripState.Checking){Hold(space);return;}if(state==StripState.Blocked){Hide();return;}
+        bool raise;var state=context.CheckStrip(space,target,Handle,out raise);if(state==StripState.Checking||state==StripState.Lifted){Hold(space);return;}if(state==StripState.Blocked){Hide();return;}
         bool wasVisible=Visible;if(Bounds!=target){tip.Hide(this);hoverId=null;Bounds=target;}if(!Visible)Show();lastClear=Native.Now;
         // Explorer can reassert topmost after resume or a taskbar interaction.
         // Recover only when it is actually above us, without stealing focus.
@@ -111,7 +111,9 @@ internal sealed class TaskbarForm : Form {
     // Windows is rearranging its taskbar. Stay in place while the free space is
     // measured again, unless something now covers this spot or it takes too long.
     void Hold(TaskbarSpace space){
-        bool raise;if(!Visible||drawing==null||Native.Now-lastClear>3000||context.CheckStrip(space,Bounds,Handle,out raise)==StripState.Blocked){Hide();return;}
+        if(!Visible||drawing==null)return;
+        bool raise;var state=context.CheckStrip(space,Bounds,Handle,out raise);if(state==StripState.Lifted)lastClear=Native.Now;
+        if(state==StripState.Blocked||Native.Now-lastClear>3000){Hide();return;}
         if(raise)Native.SetWindowPos(Handle,new IntPtr(-1),0,0,0,0,0x13);
         if(ReferenceEquals(drawing,placed))Redraw(true,Bounds);
     }
