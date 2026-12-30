@@ -39,6 +39,11 @@ internal static class DesktopTrial {
     [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(int[] packet);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     static string exe,folder,settings;
+    static int failures;
+    static void Require(bool ok,string what){Console.WriteLine((ok?"PASS: ":"FAIL: ")+what);if(!ok)failures++;}
+    static Rectangle At(){return Box(Strip());}
+    static Rectangle Tray(){return Box(FindWindowEx(Bar,IntPtr.Zero,"TrayNotifyWnd",null));}
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,string t);
     static IntPtr Bar{get{return FindWindow("Shell_TrayWnd",null);}}
     static void Resolution(uint w,uint h){
         var m=new Mode();m.Size=(ushort)Marshal.SizeOf(typeof(Mode));var seen=new HashSet<string>();bool found=false;var pick=m;for(int i=0;EnumDisplaySettings(null,i,ref m);i++){seen.Add(m.Width+"x"+m.Height);if(m.Width==w&&m.Height==h&&!found){found=true;pick=m;}}
@@ -53,23 +58,24 @@ internal static class DesktopTrial {
     }
     static void Click(int x,int y,bool right=false){SetCursorPos(x,y);Thread.Sleep(120);mouse_event(right?8u:2u,0,0,0,UIntPtr.Zero);mouse_event(right?16u:4u,0,0,0,UIntPtr.Zero);}
     static void Key(byte k){keybd_event(k,0,0,UIntPtr.Zero);keybd_event(k,0,2,UIntPtr.Zero);}
-    static void Watch(string name,int ms,bool shot=true){
+    static int Watch(string name,int ms,bool shot=true){
         var clock=Stopwatch.StartNew();int n=0,hidden=0,covered=0;var log=new List<string>();string last=null,seen=null;IntPtr strip=IntPtr.Zero;
         while(clock.ElapsedMilliseconds<ms){strip=Strip();bool visible=strip!=IntPtr.Zero&&IsWindowVisible(strip);string state;n++;if(!visible){hidden++;state="hidden";}else{var b=Box(strip);IntPtr top=WindowFromPoint(new Point(b.X+b.Width/2,b.Y+b.Height/2));if(top!=strip){covered++;state=Show(b)+" under "+Class(top);}else state=Show(b);seen=state;}
             if(state!=last){log.Add(clock.ElapsedMilliseconds+"ms "+state);last=state;}Thread.Sleep(40);}
         Console.WriteLine("WATCH "+name+" samples "+n+" hidden "+hidden+" covered "+covered+" | "+string.Join(" | ",log));if(shot)Shot(name,Box(Bar));
+        if(strip!=IntPtr.Zero&&IsWindowVisible(strip)){var b=Box(strip);if(!Box(Bar).Contains(b)||b.IntersectsWith(Tray()))Require(false,name+": the strip must stay on the taskbar and clear of the clock");}return hidden;
     }
     static void Start(string json){Directory.CreateDirectory(folder);if(json!=null)File.WriteAllText(settings,json);using(Process.Start(new ProcessStartInfo(exe,"--background"){UseShellExecute=false})){}var clock=Stopwatch.StartNew();IntPtr s;while(clock.ElapsedMilliseconds<9000&&((s=Strip())==IntPtr.Zero||!IsWindowVisible(s)))Thread.Sleep(50);}
     static void Stop(){using(var p=Process.Start(new ProcessStartInfo(exe,"--exit"){UseShellExecute=false}))p.WaitForExit(5000);var clock=Stopwatch.StartNew();while(Process.GetProcessesByName("QuietMetrics").Length>0&&clock.ElapsedMilliseconds<5000)Thread.Sleep(50);string log=Path.Combine(folder,"errors.log");if(File.Exists(log)){Console.WriteLine("ERRORS "+File.ReadAllText(log));File.Delete(log);}}
     static void Dynamic(){
-        Start("{}");Watch("idle",4000);
-        var pads=new List<Process>();for(int i=0;i<6;i++){pads.Add(Process.Start(new ProcessStartInfo(i%2==0?"charmap.exe":"mspaint.exe")));Thread.Sleep(500);}Watch("apps-opening",5000);
-        var hit=Box(Bar);Key(0x5B);Watch("start-open",3000);Console.WriteLine("START foreground "+Class(GetForegroundWindow()));Taskbar(Bar);Shot("start-full",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Key(0x5B);Watch("start-closed",3000);
-        var strip=Box(Strip());Click(strip.Right+3,strip.Y+strip.Height/2);Watch("taskbar-clicked",2500);
-        SetCursorPos(hit.X+hit.Width/2,hit.Y+hit.Height/2);Watch("hover-apps",2500);SetCursorPos(5,5);
-        IntPtr max=IntPtr.Zero;EnumWindows(delegate(IntPtr h,IntPtr p){if(Class(h)=="MSPaintApp"||Text(h).Contains("Paint"))max=h;return true;},IntPtr.Zero);if(max!=IntPtr.Zero){ShowWindow(max,3);SetForegroundWindow(max);Watch("maximized",3000);}
+        Start("{}");Require(Watch("idle",4000)==0,"the strip stays visible while idle");var home=At();
+        var pads=new List<Process>();for(int i=0;i<6;i++){pads.Add(Process.Start(new ProcessStartInfo(i%2==0?"charmap.exe":"mspaint.exe")));Thread.Sleep(500);}Require(Watch("apps-opening",5000)==0&&At()==home,"opening apps neither hides nor moves the strip");
+        var hit=Box(Bar);Key(0x5B);Watch("start-open",3000);Console.WriteLine("START foreground "+Class(GetForegroundWindow()));Taskbar(Bar);Shot("start-full",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Key(0x5B);Require(Watch("start-closed",3000)==0&&At()==home,"the strip is back as soon as Start closes");
+        var strip=Box(Strip());Click(strip.Right+3,strip.Y+strip.Height/2);Require(Watch("taskbar-clicked",2500)==0,"clicking the taskbar does not hide the strip");
+        SetCursorPos(hit.X+hit.Width/2,hit.Y+hit.Height/2);Require(Watch("hover-apps",2500)==0,"hovering over apps does not hide the strip");SetCursorPos(5,5);
+        IntPtr max=IntPtr.Zero;EnumWindows(delegate(IntPtr h,IntPtr p){if(Class(h)=="MSPaintApp"||Text(h).Contains("Paint"))max=h;return true;},IntPtr.Zero);if(max!=IntPtr.Zero){ShowWindow(max,3);SetForegroundWindow(max);Require(Watch("maximized",3000)==0,"a maximized window does not hide the strip");}
         foreach(var name in new[]{"charmap","mspaint"})foreach(var p in Process.GetProcessesByName(name))try{p.Kill();}catch{}
-        Watch("apps-closed",4000);Stop();
+        Require(Watch("apps-closed",4000)==0&&At()==home,"closing apps neither hides nor moves the strip");Stop();
     }
     static AutomationElement Find(AutomationElement root,string name,int ms=4000){var clock=Stopwatch.StartNew();do{try{var e=root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,name),new NotCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text))));if(e!=null)return e;}catch{}Thread.Sleep(80);}while(clock.ElapsedMilliseconds<ms);Console.WriteLine("NOT FOUND "+name);return null;}
     static void Press(AutomationElement root,string name){var e=Find(root,name);if(e==null)return;object p;if(e.TryGetCurrentPattern(InvokePattern.Pattern,out p))((InvokePattern)p).Invoke();else if(e.TryGetCurrentPattern(TogglePattern.Pattern,out p))((TogglePattern)p).Toggle();else if(e.TryGetCurrentPattern(SelectionItemPattern.Pattern,out p))((SelectionItemPattern)p).Select();Thread.Sleep(700);}
@@ -79,19 +85,21 @@ internal static class DesktopTrial {
         Start("{}");Watch("before",1500);var b=Box(Strip());Click(b.X+b.Width/2,b.Y+b.Height/2,true);Thread.Sleep(900);Shot("menu",System.Windows.Forms.Screen.PrimaryScreen.Bounds);
         Press(AutomationElement.RootElement,"Settings…");var window=Find(AutomationElement.RootElement,"QuietMetrics · Settings");if(window==null){Stop();return;}
         Shot("settings-open",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Press(window,"Layout");
-        foreach(string align in new[]{"0 left","1 center","2 right"}){Choose(window,"Taskbar alignment",align[0]-'0');Watch("ui-align-"+align.Substring(2),900);}
+        var seen=new Dictionary<string,Rectangle>();foreach(string align in new[]{"0 left","1 center","2 right"}){Choose(window,"Taskbar alignment",align[0]-'0');Watch("ui-align-"+align.Substring(2),900);seen[align.Substring(2)]=At();}
+        Require(seen["left"].Left<seen["center"].Left&&seen["center"].Left<seen["right"].Left&&seen["right"].Right>Tray().Left-20,"left, center and right are three places in that order");
         foreach(int off in new[]{-600,-300,-100,100,300}){Slide(window,"Move left / right",off);Watch("ui-offset"+off,900,off==-300);}Slide(window,"Move left / right",0);
         foreach(int off in new[]{-20,20}){Slide(window,"Move up / down",off);Watch("ui-vertical"+off,900);}Slide(window,"Move up / down",0);
-        for(int r=0;r<4;r++){Choose(window,"Layout rows",r);Watch("ui-rows-"+(r+1),900);}
-        Press(window,"Single row");Watch("ui-single-row",900);Press(window,"Stacked pairs");Watch("ui-stacked",900);
-        foreach(int v in new[]{0,48}){Slide(window,"Horizontal spacing",v);Watch("ui-hspace"+v,900);}Slide(window,"Horizontal spacing",14);
+        for(int r=0;r<4;r++){Choose(window,"Layout rows",r);Watch("ui-rows-"+(r+1),900);seen["rows"+(r+1)]=At();}
+        Require(seen["rows1"].Width>seen["rows2"].Width&&seen["rows2"].Width>seen["rows3"].Width&&seen["rows3"].Width>seen["rows4"].Width&&seen["rows1"].Height<seen["rows2"].Height,"each row count stacks the readings higher and narrower");
+        Press(window,"Single row");Watch("ui-single-row",900);Require(At().Size==seen["rows1"].Size,"Single row matches 1 row");Press(window,"Stacked pairs");Watch("ui-stacked",900);Require(At().Size==seen["rows2"].Size,"Stacked pairs matches 2 rows");
+        foreach(int v in new[]{0,48}){Slide(window,"Horizontal spacing",v);Watch("ui-hspace"+v,900);seen["h"+v]=At();}Require(seen["h48"].Width==seen["h0"].Width+48,"horizontal spacing changes the width by exactly that much");Slide(window,"Horizontal spacing",14);
         foreach(int v in new[]{0,16}){Slide(window,"Vertical spacing",v);Watch("ui-vspace"+v,900);}Slide(window,"Vertical spacing",2);
         foreach(var d in new[]{"right","down","left","up"}){Press(window,"Move reading "+d);Watch("ui-move-"+d,900);}
         Shot("settings-layout",System.Windows.Forms.Screen.PrimaryScreen.Bounds);
         Press(window,"Appearance");foreach(int v in new[]{7,12,18}){Slide(window,"Text size",v);Watch("ui-text"+v,900);}Slide(window,"Text size",9);foreach(int v in new[]{14,28}){Slide(window,"Icon size",v);Watch("ui-icon"+v,900);}Slide(window,"Icon size",18);
         Press(window,"Show short labels");Watch("ui-labels",900);Press(window,"Show short labels");
         Press(window,"Metrics");Press(window,"Network upload");Press(window,"Network download");Watch("ui-cpu-ram-only",900);Press(window,"GPU utilization");Press(window,"GPU temperature");Watch("ui-cpu-ram-gpu",900);Press(window,"RAM usage");Press(window,"GPU temperature");Watch("ui-cpu-gpu",900);Press(window,"RAM usage");Press(window,"Network upload");Press(window,"Network download");Press(window,"GPU temperature");Watch("ui-six",900);
-        Press(window,"Layout");Choose(window,"Taskbar alignment",0);Slide(window,"Move left / right",60);Watch("ui-final",900);Press(window,"Save changes");Watch("saved",1500);Stop();Start(null);Watch("restarted",2500);Console.WriteLine("JSON "+File.ReadAllText(settings));Stop();
+        Press(window,"Layout");Choose(window,"Taskbar alignment",0);Slide(window,"Move left / right",60);Watch("ui-final",900);Press(window,"Save changes");Watch("saved",1500);var kept=At();Stop();Start(null);Watch("restarted",2500);Require(At()==kept,"saved settings give the same strip after a restart");Console.WriteLine("JSON "+File.ReadAllText(settings));Stop();
     }
     static string Text(IntPtr h){var s=new StringBuilder(300);GetWindowText(h,s,300);return s.ToString();}
     static string Class(IntPtr h){var s=new StringBuilder(300);GetClassName(h,s,300);return s.ToString();}
@@ -117,7 +125,7 @@ internal static class DesktopTrial {
         Console.WriteLine("CASE "+name+" first "+first+"ms hidden "+hidden+"/"+samples+" boxes "+string.Join(" | ",boxes));
         var bar=Box(FindWindow("Shell_TrayWnd",null));Shot(name,bar);
         using(var p=Process.Start(new ProcessStartInfo(exe,"--exit"){UseShellExecute=false}))p.WaitForExit(5000);
-        clock.Restart();while(Process.GetProcessesByName("QuietMetrics").Length>0&&clock.ElapsedMilliseconds<5000)Thread.Sleep(50);
+        clock.Restart();if(hidden>0||boxes.Count!=1)Require(false,name+": the strip must be visible and still");while(Process.GetProcessesByName("QuietMetrics").Length>0&&clock.ElapsedMilliseconds<5000)Thread.Sleep(50);
         string log=Path.Combine(folder,"errors.log");if(File.Exists(log)){Console.WriteLine("ERRORS "+File.ReadAllText(log));File.Delete(log);}
     }
     static int Main(string[] args){
@@ -129,6 +137,6 @@ internal static class DesktopTrial {
         if(part=="dynamic")Dynamic();else if(part=="settings")SettingsRun();
         else{var cases=File.ReadAllLines(args[1]).Where(x=>x.Contains("|")).ToArray();foreach(var line in cases){int cut=line.IndexOf('|');Case(line.Substring(0,cut).Trim(),line.Substring(cut+1).Trim());}
             foreach(int scale in new[]{125,150,200}){Scale(scale);foreach(var line in cases.Where(x=>x.StartsWith("default")||x.StartsWith("big-text"))){int cut=line.IndexOf('|');Case(line.Substring(0,cut).Trim()+"-"+scale,line.Substring(cut+1).Trim());}}}
-        return 0;
+        Console.WriteLine(failures+" failures");return failures==0?0:1;
     }
 }
