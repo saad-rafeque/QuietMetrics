@@ -22,4 +22,8 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gjs gir1.2-soup-3.0 libglib2.0-bin zip unzip
       - run: gjs -m linux/tests/run.js
+      - name: Read the live release feed
+        run: |
+          curl -sSfL --retry 5 --retry-all-errors -o releases.atom https://github.com/saad-rafeque/QuietMetrics/releases.atom
+          gjs -m linux/tests/feed.js releases.atom
       - run: ./linux/package.sh
