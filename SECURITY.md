@@ -24,3 +24,22 @@ Get-Content .\SHA256SUMS.txt
 ```
 
 Compare the hash with the entry for that filename before extracting. The executable is unsigned. The checksum verifies the downloaded bytes against the published release manifest. It does not provide an independent publisher signature.
+
+## Supported versions
+
+Security fixes go into the newest stable release only. Update before reporting a problem that may already be fixed.
+
+## What protects an update
+
+An installed copy with the in-app updater reads releases only from this repository, over HTTPS, and installs one only after a click. It checks the package against `SHA256SUMS.txt`, and against GitHub's own record of the file when the GitHub API is reachable.
+
+| Threat | Protected? |
+| --- | --- |
+| A damaged or incomplete download | Yes |
+| Someone altering the download on the network | Yes, through HTTPS |
+| A release from another repository | Yes, it is refused |
+| Someone who takes over the maintainer's GitHub account or can publish a release here | **No.** They can replace the package and its checksum together |
+
+Closing that last gap needs a signature made with a key kept outside GitHub, which this project does not have.
+
+The CPU temperature service on Windows is a separate copy in `Program Files`, which in-app updates do not replace. To update it, turn CPU temperature off and on again in **Settings → Behavior**.

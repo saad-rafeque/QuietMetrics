@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # Workflow actions are the only external build dependency. They are pinned to
+  # full commits, so this is how fixes to them arrive.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Skips brand-new versions, which are the riskiest if an action is compromised.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
