@@ -11,7 +11,7 @@ See CPU, RAM, GPU load and temperature, swap, disk and network activity directly
 | File | `QuietMetrics-portable.zip` | `QuietMetrics-linux.zip` |
 | Guide | [Start here](#start-here) | [Linux guide](linux/README.md) |
 
-**[Download from the releases page](https://github.com/saad-rafeque/QuietMetrics/releases).** The Linux file is included from 1.2.0-beta.2 on. The rest of this page is about the Windows app.
+**[Download the latest release](https://github.com/saad-rafeque/QuietMetrics/releases/latest).** The rest of this page covers the Windows app. The [Linux guide](linux/README.md) covers the Linux version.
 
 ## On Windows
 
@@ -19,7 +19,7 @@ Stack upload over download, put CPU beside RAM, or arrange any of the thirteen r
 
 [Download the Windows portable ZIP](https://github.com/saad-rafeque/QuietMetrics/releases/latest/download/QuietMetrics-portable.zip) · [Release notes](https://github.com/saad-rafeque/QuietMetrics/releases) · [Contributing](https://github.com/saad-rafeque/QuietMetrics/blob/main/CONTRIBUTING.md)
 
-<img src="docs/images/dashboard-dark.png" width="390" alt="QuietMetrics dark dashboard with CPU and memory trends, network rates, disk activity, pagefile and GPU readings">
+<img src="docs/images/dashboard-dark.png" width="390" alt="QuietMetrics dark dashboard with CPU and memory trends, network rates, disk activity, pagefile, and CPU and GPU temperature">
 
 *Dashboard preview with sample readings.*
 
@@ -30,9 +30,9 @@ Stack upload over download, put CPU beside RAM, or arrange any of the thirteen r
 3. Click the taskbar readings or tray icon to open the dashboard. Right-click either for **Settings**, **Task Manager**, or **Exit QuietMetrics**.
 4. In **Settings → Metrics**, choose the readings to display. In **Layout**, arrange them. Changes preview immediately; **Save changes** keeps them, and **Cancel** restores the previous settings.
 
-The application targets Windows 10/11 desktop systems with .NET Framework. A normal Windows 10/11 installation generally already has the required desktop components; no SDK or NuGet package is needed to run it. The supplied build script requires 64-bit Windows with the .NET Framework 4.x compiler and WPF assemblies. .NET Framework 4.8 is the recommended development environment. Administrative rights are not required. See [development setup](docs/DEVELOPMENT.md) for exact compiler paths.
+The application targets Windows 10/11 desktop systems with .NET Framework. A normal Windows 10/11 installation generally already has the required desktop components; no SDK or NuGet package is needed to run it. The supplied build script requires 64-bit Windows with the .NET Framework 4.x compiler and WPF assemblies. .NET Framework 4.8 is the recommended development environment. Administrator rights are needed only for the optional [CPU temperature](#cpu-temperature) setup. See [development setup](docs/DEVELOPMENT.md) for exact compiler paths.
 
-The executable is unsigned. A downloaded copy can trigger Windows reputation checks. The source archive and build instructions are supplied for inspection and rebuilding; no installer or privileged service is involved.
+The executable is unsigned. A downloaded copy can trigger Windows reputation checks. The source archive and build instructions are supplied for inspection and rebuilding; the app has no installer. The optional [CPU temperature](#cpu-temperature) setup adds a driver and a small service, and only after you agree.
 
 ## Documentation
 

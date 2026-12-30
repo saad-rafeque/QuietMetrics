@@ -47,6 +47,11 @@ jobs:
           foreach ($report in 'dist/self-test.txt', 'dist/verification/ui-checks.txt') {
             if (Test-Path $report) { Get-Content $report }
           }
+      - name: Temporary picture
+        shell: powershell
+        run: |
+          $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\dist\verification\dashboard-dark.png"))
+          for ($i = 0; $i -lt $text.Length; $i += 8000) { Write-Output ('IMG dash ' + $text.Substring($i, [Math]::Min(8000, $text.Length - $i))) }
       - name: Upload test build and rendered panels
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
