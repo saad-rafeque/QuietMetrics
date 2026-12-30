@@ -24,7 +24,7 @@ export default class QuietMetricsExtension extends Extension {
     _createIndicator() {
         this._indicator?.destroy();
         this._indicator = new Indicator(this, this._settings);
-        this._indicator.updateItem.connect('activate', () => this._installUpdate());
+        this._indicator.connect('update-clicked', () => this._installUpdate());
         const position = this._settings.get_string('panel-position');
         // First on the right, next to the system icons; last on the left and in the center.
         Main.panel.addToStatusArea(this.uuid, this._indicator, position === 'right' ? 0 : -1, position);
@@ -116,18 +116,13 @@ export default class QuietMetricsExtension extends Extension {
     }
 
     _showUpdateState() {
-        const {updateItem} = this._indicator;
-        updateItem.visible = Boolean(this._updateState);
-        if (this._updateState) {
-            updateItem.label.text = this._updateState.text;
-            updateItem.setSensitive(this._updateState.clickable);
-        }
+        this._indicator.setUpdateState(this._updateState);
     }
 
     _offerUpdate(update) {
         this._update = update;
         this._setUpdateState(`Update to ${update.name}`, true);
-        // One notification for each version; after that the menu item is enough.
+        // One notification for each version; after that the menu button is enough.
         if (this._settings.get_string('notified-version') === update.name)
             return;
         this._settings.set_string('notified-version', update.name);

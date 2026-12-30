@@ -7,12 +7,33 @@
 .quietmetrics-name { font-weight: normal; }
 .quietmetrics-value { font-weight: bold; text-align: center; font-feature-settings: "tnum"; }
 
-.quietmetrics-menu { width: 21em; }
-.quietmetrics-row { spacing: 12px; padding: 5px 12px; }
-.quietmetrics-row-icon { icon-size: 18px; -st-icon-style: symbolic; }
-.quietmetrics-row-title { font-weight: bold; }
-.quietmetrics-row-value { font-weight: bold; font-feature-settings: "tnum"; }
-.quietmetrics-row-detail { font-size: 0.88em; font-feature-settings: "tnum"; }
-.quietmetrics-track { height: 4px; border-radius: 2px; margin-top: 5px; background-color: rgba(128, 128, 128, 0.3); }
-.quietmetrics-fill { height: 4px; border-radius: 2px; background-color: #8ab4f8; }
-.quietmetrics-fill.quietmetrics-high { background-color: #ffb74d; }
+/* Colors are set here because some themes dim menu text until it is hard to read. */
+.quietmetrics-menu { width: 340px; padding: 6px 10px; spacing: 8px; color: #ffffff; }
+.quietmetrics-card { background-color: rgba(255, 255, 255, 0.07); border-radius: 14px; padding: 12px 14px; spacing: 8px; }
+.quietmetrics-gpus { spacing: 8px; }
+.quietmetrics-gauges { padding: 14px 6px; }
+.quietmetrics-gauge { spacing: 3px; }
+.quietmetrics-ring { width: 68px; height: 68px; margin-bottom: 5px; }
+.quietmetrics-graph { height: 36px; }
+.quietmetrics-gauge-value { font-size: 1.15em; font-weight: bold; font-feature-settings: "tnum"; }
+.quietmetrics-title { font-weight: bold; }
+.quietmetrics-temperature { font-size: 1.35em; font-weight: bold; font-feature-settings: "tnum"; }
+.quietmetrics-menu .quietmetrics-value { text-align: left; }
+.quietmetrics-caption { font-size: 0.85em; color: rgba(255, 255, 255, 0.65); }
+.quietmetrics-speed { spacing: 4px; margin-left: 12px; }
+.quietmetrics-small-icon { icon-size: 16px; -st-icon-style: symbolic; }
+.quietmetrics-high { color: #ffb74d; }
+.quietmetrics-footer { spacing: 8px; padding: 0 0 0 4px; }
+.quietmetrics-button { background-color: rgba(255, 255, 255, 0.1); border-radius: 99px; padding: 7px 14px; color: #ffffff; }
+.quietmetrics-button:hover, .quietmetrics-button:focus { background-color: rgba(255, 255, 255, 0.2); }
+.quietmetrics-button-content { spacing: 7px; }
+.quietmetrics-update { background-color: #8ab4f8; color: #10233f; font-weight: bold; }
+.quietmetrics-update:hover, .quietmetrics-update:focus { background-color: #aecbfa; }
+
+.quietmetrics-light { color: #1f1f1f; }
+.quietmetrics-light .quietmetrics-card { background-color: rgba(0, 0, 0, 0.05); }
+.quietmetrics-light .quietmetrics-caption { color: rgba(0, 0, 0, 0.65); }
+.quietmetrics-light .quietmetrics-high { color: #b35400; }
+.quietmetrics-light .quietmetrics-button { background-color: rgba(0, 0, 0, 0.08); color: #1f1f1f; }
+.quietmetrics-light .quietmetrics-button:hover, .quietmetrics-light .quietmetrics-button:focus { background-color: rgba(0, 0, 0, 0.15); }
+.quietmetrics-light .quietmetrics-update { background-color: #1a73e8; color: #ffffff; }

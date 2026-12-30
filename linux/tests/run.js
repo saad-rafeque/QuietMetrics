@@ -58,6 +58,8 @@ equal(P.defaultInterface(head, `${zero} 00 ${zero} 00 ${zero} ffffffff 00000001 
 equal(P.defaultInterface(head, ''), null, 'offline');
 equal([P.perSecond(100, 300, 2), P.perSecond(300, 100, 2), P.perSecond(undefined, 5, 1), P.perSecond(1, 2, 0)], [100, null, null, null], 'rates');
 
+equal(['enx46afc0c4e3b2', 'wlp3s0', 'wg0', 'br0'].map(P.connectionName), ['Ethernet', 'Wi-Fi', 'VPN', 'br0'], 'connection names');
+
 const disks = ['259 0 nvme0n1 1 0 10 0 1 0 20 0', '259 1 nvme0n1p1 1 0 10 0 1 0 20 0', '8 0 sda 1 0 1 0 1 0 2 0',
     '8 1 sda1 1 0 1 0 1 0 2 0', '253 0 dm-0 1 0 9 0 1 0 9 0', '7 0 loop0 1 0 9 0 1 0 9 0'].join('\n');
 equal(P.parseDisks(disks), {read: 11 * 512, written: 22 * 512}, 'whole disks only');

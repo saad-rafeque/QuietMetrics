@@ -81,6 +81,13 @@ export function defaultInterface(ipv4Routes, ipv6Routes) {
     return best?.name ?? null;
 }
 
+// Kernel names such as enx46afc0c4e3b2 mean nothing to most people.
+export function connectionName(name) {
+    const kinds = [[/^(tun|tap|wg|ppp|tailscale|proton|nordlynx)/, 'VPN'], [/^wl/, 'Wi-Fi'], [/^(en|eth)/, 'Ethernet'],
+        [/^ww/, 'Mobile data']];
+    return kinds.find(([pattern]) => pattern.test(name))?.[1] ?? name;
+}
+
 // Whole physical disks only, so partitions and mapped volumes are not counted twice.
 export function parseDisks(text) {
     let read = 0;

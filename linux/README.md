@@ -1,6 +1,6 @@
 # QuietMetrics for Linux
 
-A GNOME top bar version of QuietMetrics: CPU, RAM, swap, GPU temperature, upload and download. Click it for CPU temperature, disk, and each GPU's load, VRAM, fan and power.
+A GNOME top bar version of QuietMetrics: CPU, RAM, swap, GPU temperature, upload and download. Click it for CPU temperature, storage, a network graph, disk speed, and each GPU's load, VRAM, fan and power.
 
 Works on GNOME 46, the version in Ubuntu 24.04.
 
