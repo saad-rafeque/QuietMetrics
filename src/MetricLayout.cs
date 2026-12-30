@@ -22,11 +22,11 @@ internal static class MetricLayout {
         foreach(var item in valid){item.Row=Math.Max(0,Math.Min(p.LayoutRows-1,item.Row));item.Column=Math.Max(0,Math.Min(Columns-1,item.Column));int cell=item.Column*p.LayoutRows+item.Row;if(occupied.Contains(cell)){cell=Enumerable.Range(0,Columns*p.LayoutRows).First(x=>!occupied.Contains(x));item.Row=cell%p.LayoutRows;item.Column=cell/p.LayoutRows;}occupied.Add(cell);}
         // A reading that is new to these settings goes next to the visible ones. A
         // hidden reading gives up its cell; a visible one never moves.
-        foreach(string id in Order)if(!valid.Any(x=>x.Id==id)){
+        var added=new HashSet<string>();foreach(string id in Order)if(!valid.Any(x=>x.Id==id)){
             var item=new MetricPlacement{Id=id};int spare=Enumerable.Range(0,Columns*p.LayoutRows).First(x=>!occupied.Contains(x));
-            int cell=Enumerable.Range(0,Columns*p.LayoutRows).First(x=>!valid.Any(y=>p.Metrics.Contains(y.Id)&&Cell(y,p)==x));
+            int cell=Enumerable.Range(0,Columns*p.LayoutRows).First(x=>!valid.Any(y=>(p.Metrics.Contains(y.Id)||added.Contains(y.Id))&&Cell(y,p)==x));
             var hidden=valid.FirstOrDefault(x=>Cell(x,p)==cell);if(hidden!=null){hidden.Row=spare%p.LayoutRows;hidden.Column=spare/p.LayoutRows;}
-            item.Row=cell%p.LayoutRows;item.Column=cell/p.LayoutRows;occupied.Add(hidden==null?cell:spare);valid.Add(item);
+            item.Row=cell%p.LayoutRows;item.Column=cell/p.LayoutRows;occupied.Add(hidden==null?cell:spare);valid.Add(item);added.Add(id);
         }
         p.Placements=valid;
     }

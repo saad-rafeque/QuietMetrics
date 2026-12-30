@@ -38,6 +38,7 @@ internal static class DesktopTrial {
     [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(int[] packet);
     [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(int[] packet);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
     static string exe,folder,settings;
     static int failures;
     static void Require(bool ok,string what){Console.WriteLine((ok?"PASS: ":"FAIL: ")+what);if(!ok)failures++;}
@@ -116,13 +117,19 @@ internal static class DesktopTrial {
         Thread.Sleep(6000);Shot("update-done",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Require(Process.GetProcessesByName("QuietMetrics").Length==1&&Strip()!=IntPtr.Zero,"the new version is running");try{pad.Kill();}catch{}Stop();
     }
     static void Cpu(){
-        Start("{}");var b=Box(Strip());Click(b.X+b.Width/2,b.Y+b.Height/2,true);Thread.Sleep(900);Press(AutomationElement.RootElement,"Settings…");var window=Find(AutomationElement.RootElement,"QuietMetrics · Settings");Press(window,"Behavior");Shot("cpu-settings",System.Windows.Forms.Screen.PrimaryScreen.Bounds);
+        Start("{}");Watch("before",1500);var b=Box(Strip());Click(b.X+b.Width/2,b.Y+b.Height/2,true);Thread.Sleep(900);Press(AutomationElement.RootElement,"Settings…");var window=Find(AutomationElement.RootElement,"QuietMetrics · Settings");Press(window,"Behavior");Shot("cpu-settings",System.Windows.Forms.Screen.PrimaryScreen.Bounds);
         ((InvokePattern)Find(window,"Turn on CPU temperature").GetCurrentPattern(InvokePattern.Pattern)).Invoke();var ask=Find(AutomationElement.RootElement,"Turn on CPU temperature?");Require(ask!=null,"the setup explains itself first");Shot("cpu-question",System.Windows.Forms.Screen.PrimaryScreen.Bounds);
         Press(ask,"OK");string words="";var clock=Stopwatch.StartNew();while(clock.ElapsedMilliseconds<150000){var n=Top("QuietMetrics · Notice",1000);if(n!=null){try{words=Words(n);}catch{}if(!words.Contains("Turning on")&&words.Length>0)break;}}
         Shot("cpu-result",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Console.WriteLine("RESULT after "+clock.ElapsedMilliseconds+" ms: "+words);bool on=words.Contains("temperature is on");
         Require(on||words.Contains("gives no CPU temperature")||words.Contains("Not supported"),"the setup ends with a clear answer");
         bool service=System.ServiceProcess.ServiceController.GetServices().Any(x=>x.ServiceName=="QuietMetricsCpu");string files=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"QuietMetrics");
-        Require(service==on&&Directory.Exists(files)==on,on?"the service is installed":"a computer without a sensor is left clean");Stop();
+        Require(service==on&&Directory.Exists(files)==on,on?"the service is installed":"a computer without a sensor is left clean");Stop();if(on)return;
+        // Virtual machines have no sensor, so stand in for the service.
+        using(var map=System.IO.MemoryMappedFiles.MemoryMappedFile.CreateNew(@"Global\QuietMetrics-CpuTemperature",128))using(var view=map.CreateViewAccessor()){
+            bool run=true;var feed=new Thread(delegate(){while(run){view.Write(4,1);view.Write(16,61.2);view.WriteArray(24,Encoding.ASCII.GetBytes("CPU package"),0,11);view.Write(0,0x31434D51);view.Write(8,(long)GetTickCount64());Thread.Sleep(1000);}});feed.Start();
+            Start("{\"Metrics\":[\"cpu\",\"ram\",\"cputemp\"]}");Watch("cpu-strip",2500);using(Process.Start(new ProcessStartInfo(exe){UseShellExecute=false})){}var dash=Top("QuietMetrics",5000);Thread.Sleep(2500);Shot("cpu-dashboard",System.Windows.Forms.Screen.PrimaryScreen.Bounds);string shown=Words(dash);Console.WriteLine("DASHBOARD "+shown);Require(shown.Contains("61 °C · CPU package"),"the service's temperature is shown");
+            run=false;feed.Join();Thread.Sleep(10500);shown=Words(dash);Require(!shown.Contains("61 °C")&&shown.Contains("N/A · turn on"),"a stopped service leaves no old temperature");Stop();
+        }
     }
     static string Text(IntPtr h){var s=new StringBuilder(300);GetWindowText(h,s,300);return s.ToString();}
     static string Class(IntPtr h){var s=new StringBuilder(300);GetClassName(h,s,300);return s.ToString();}
