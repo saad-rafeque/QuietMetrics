@@ -125,7 +125,8 @@ internal static class DesktopTrial {
         Console.WriteLine("CASE "+name+" first "+first+"ms hidden "+hidden+"/"+samples+" boxes "+string.Join(" | ",boxes));
         var bar=Box(FindWindow("Shell_TrayWnd",null));Shot(name,bar);
         using(var p=Process.Start(new ProcessStartInfo(exe,"--exit"){UseShellExecute=false}))p.WaitForExit(5000);
-        clock.Restart();if(hidden>0||boxes.Count!=1)Require(false,name+": the strip must be visible and still");while(Process.GetProcessesByName("QuietMetrics").Length>0&&clock.ElapsedMilliseconds<5000)Thread.Sleep(50);
+        clock.Restart();// The clock can change width by a pixel or two when its text changes.
+        var lefts=boxes.Select(x=>int.Parse(x.Split(',')[0])).ToArray();if(hidden>0||lefts.Length==0||lefts.Max()-lefts.Min()>3)Require(false,name+": the strip must be visible and still");while(Process.GetProcessesByName("QuietMetrics").Length>0&&clock.ElapsedMilliseconds<5000)Thread.Sleep(50);
         string log=Path.Combine(folder,"errors.log");if(File.Exists(log)){Console.WriteLine("ERRORS "+File.ReadAllText(log));File.Delete(log);}
     }
     static int Main(string[] args){
