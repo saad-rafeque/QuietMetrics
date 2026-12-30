@@ -96,14 +96,15 @@ export class KernelGpus {
             if (state?.trim() === 'suspended')
                 return {id: card.id, name: card.name, temperature: null, usage: null, asleep: true};
             const number = path => readNumber(path, cancellable);
+            const sensor = name => card.directory ? number(`${card.directory}/${name}`) : null;
             const [temperature, usage, memoryUsed, memoryTotal, pwm, average, input] = await Promise.all([
                 readCelsius(card.temperature, cancellable),
                 number(`${card.device}/gpu_busy_percent`),
                 number(`${card.device}/mem_info_vram_used`),
                 number(`${card.device}/mem_info_vram_total`),
-                number(`${card.directory}/pwm1`),
-                number(`${card.directory}/power1_average`),
-                number(`${card.directory}/power1_input`),
+                sensor('pwm1'),
+                sensor('power1_average'),
+                sensor('power1_input'),
             ]);
             const microwatts = average ?? input;
             return {

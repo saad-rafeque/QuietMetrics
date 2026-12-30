@@ -1,9 +1,18 @@
-.quietmetrics-box { spacing: 12px; }
-.quietmetrics-reading { spacing: 5px; }
-.quietmetrics-icon { icon-size: 1.09em; -st-icon-style: symbolic; }
-.quietmetrics-label { font-feature-settings: "tnum"; }
-.quietmetrics-cpu, .quietmetrics-memory, .quietmetrics-swap { min-width: 2em; }
-.quietmetrics-upload, .quietmetrics-download { min-width: 3.7em; }
-.quietmetrics-label.quietmetrics-high { color: #ff7800; }
-.quietmetrics-row-title { font-weight: bold; min-width: 9em; }
-.quietmetrics-row-value { font-feature-settings: "tnum"; }
+/* Material-style tonal surfaces. White at low opacity follows any dark top bar. */
+.quietmetrics-chip { spacing: 5px; }
+.quietmetrics-chips .quietmetrics-chip,
+.quietmetrics-bar { background-color: rgba(255, 255, 255, 0.1); border-radius: 99px; padding: 0 9px; margin: 3px 0; }
+.quietmetrics-bar .quietmetrics-chip { padding: 0 2px; }
+.quietmetrics-icon { -st-icon-style: symbolic; }
+.quietmetrics-name { font-weight: normal; }
+.quietmetrics-value { font-weight: bold; font-feature-settings: "tnum"; }
+
+.quietmetrics-menu { width: 21em; }
+.quietmetrics-row { spacing: 12px; padding: 5px 12px; }
+.quietmetrics-row-icon { icon-size: 18px; -st-icon-style: symbolic; }
+.quietmetrics-row-title { font-weight: bold; }
+.quietmetrics-row-value { font-weight: bold; font-feature-settings: "tnum"; }
+.quietmetrics-row-detail { font-size: 0.88em; font-feature-settings: "tnum"; }
+.quietmetrics-track { height: 4px; border-radius: 2px; margin-top: 5px; background-color: rgba(128, 128, 128, 0.3); }
+.quietmetrics-fill { height: 4px; border-radius: 2px; background-color: #8ab4f8; }
+.quietmetrics-fill.quietmetrics-high { background-color: #ffb74d; }

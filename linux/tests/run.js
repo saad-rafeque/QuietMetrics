@@ -37,6 +37,8 @@ equal([F.rate(1000, true), F.rate(null)], ['8.0 kb/s', 'N/A'], 'rate bits');
 equal([F.capacity(8 * 2 ** 30), F.capacity(512 * 2 ** 20), F.capacity(2 ** 41)], ['8.0 GiB', '512 MiB', '2.0 TiB'], 'capacity');
 equal([F.duration(59), F.duration(3700), F.duration(90000)], ['0 min', '1 h 1 min', '1 d 1 h'], 'duration');
 
+equal([F.shortTemperature(39), F.shortTemperature(39, true), F.shortTemperature(null)], ['39°', '102°', 'N/A'], 'short temperature');
+
 // CPU: 100 ticks pass, 60 idle and 15 waiting, so 25 busy. Guest time must not be added.
 const c1 = P.parseCpu('cpu  100 0 100 800 0 0 0 0 50 0\ncpu0 1 1 1 1\n');
 const c2 = P.parseCpu('cpu  120 0 105 860 15 0 0 0 70 0\n');
@@ -79,6 +81,10 @@ const list = [release('v1.2.0-beta.3'), release('v1.1.5'), release('v1.1.9', {as
 equal([pick(list, '1.1.1'), pick(list, '1.2.0-beta.1'), pick(list, '1.2.0'), pick(list, 'dev')], ['1.1.5', '1.2.0-beta.3', null, null], 'stable skips betas');
 equal([pick([release('v9.0.0', {draft: true})], '1.0.0'), pick([release('v9.0.0', {}, 'https://github.com/other/x/releases/download/')], '1.0.0'),
     pick([release('v9.0.0', {prerelease: true})], '1.0.0'), pick({message: 'rate limited'}, '1.0.0')], [null, null, null, null], 'refused releases');
+equal(pick([release('9.0.0')], '1.0.0'), null, 'tag without v refused');
+const found = R.chooseUpdate(list, '1.1.1');
+equal(R.restoreUpdate(R.saveUpdate(found), '1.1.1'), found, 'update survives a screen lock');
+equal([R.restoreUpdate(R.saveUpdate(found), '1.1.5'), R.restoreUpdate('', '1.0.0'), R.restoreUpdate('{"name":"../x"}', '1.0.0')], [null, null, null], 'old or broken saved update ignored');
 const good = 'a'.repeat(64), bad = 'b'.repeat(64), sums = `${bad}  QuietMetrics-portable.zip\n${good}  ${R.PACKAGE}\n`;
 equal([R.isGenuine(good, sums, null), R.isGenuine(good, sums, `sha256:${good}`), R.isGenuine(bad, sums, null), R.isGenuine(good, sums, `sha256:${bad}`),
     R.isGenuine(good, '', null), R.isGenuine(good, `${sums}${good}  ${R.PACKAGE}\n`, null)], [true, true, false, false, false, false], 'checksum');
@@ -119,7 +125,9 @@ const path = GLib.getenv('PATH');
 GLib.setenv('PATH', `${root}/bin:${path}`, true);
 const nvidia = new NvidiaReader(1);
 nvidia.start();
+equal(nvidia.pending, true, 'pending until the first line');
 await wait(500);
+equal(nvidia.pending, false, 'not pending after it');
 equal(nvidia.cards.map(card => card.temperature), [30, 31], 'two identical nvidia cards');
 await wait(5200);
 equal(nvidia.cards.map(card => card.temperature), [null, null], 'silent nvidia cards are not shown as current');
@@ -176,7 +184,7 @@ sampler.start();
 await wait(2500);
 sampler.stop();
 const count = samples.length;
-equal([samples[0].cpu, samples[0].disk.read, samples[0].network.upload], [null, null, null], 'first sample has no rates');
+equal(samples.every(sample => sample.complete && sample.cpu !== null && sample.disk.read !== null), true, 'no sample arrives without rates');
 equal(count >= 2 && samples[1].cpu >= 0 && samples[1].cpu <= 100, true, 'second sample has CPU usage');
 equal(samples[1].memory.percent > 0 && samples[1].storage.total > 0 && samples[1].uptime > 0, true, 'live readings');
 await wait(1300);

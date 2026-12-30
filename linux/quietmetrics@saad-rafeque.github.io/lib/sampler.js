@@ -7,6 +7,7 @@ import * as Parse from './parse.js';
 import {CpuTemperature, KernelGpus} from './sensors.js';
 
 const RESCAN_SECONDS = 60;
+const WARM_UP_MS = 500;
 
 export class Sampler {
     #interval;
@@ -14,6 +15,7 @@ export class Sampler {
     #onSample;
     #cancellable = new Gio.Cancellable();
     #timeoutId = 0;
+    #warmUpId = 0;
     #busy = false;
     #previous = null;
     #lastScan = -Infinity;
@@ -35,6 +37,12 @@ export class Sampler {
     start() {
         this.#nvidia?.start();
         this.#tick();
+        // Rates need two samples, so the second comes early instead of a full turn later.
+        this.#warmUpId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, WARM_UP_MS, () => {
+            this.#warmUpId = 0;
+            this.#tick();
+            return GLib.SOURCE_REMOVE;
+        });
         this.#timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, this.#interval, () => {
             this.#tick();
             return GLib.SOURCE_CONTINUE;
@@ -45,6 +53,9 @@ export class Sampler {
         if (this.#timeoutId)
             GLib.source_remove(this.#timeoutId);
         this.#timeoutId = 0;
+        if (this.#warmUpId)
+            GLib.source_remove(this.#warmUpId);
+        this.#warmUpId = 0;
         this.#cancellable.cancel();
         this.#nvidia?.stop();
     }
@@ -56,7 +67,7 @@ export class Sampler {
         this.#busy = true;
         try {
             const sample = await this.sample();
-            if (!this.#cancellable.is_cancelled())
+            if (sample.complete && !this.#cancellable.is_cancelled())
                 this.#onSample(sample);
         } catch (error) {
             console.error(`QuietMetrics: ${error.message}`);
@@ -99,6 +110,8 @@ export class Sampler {
             ? Parse.perSecond(before?.network?.[key], current.network?.[key], seconds) : null;
 
         return {
+            // The first sample is only the starting point for rates.
+            complete: before !== null,
             cpu: Parse.cpuUsage(before?.cpu, current.cpu),
             cpuTemperature,
             ...Parse.parseMemory(meminfo),
@@ -113,6 +126,7 @@ export class Sampler {
             },
             storage,
             uptime: uptime ? parseFloat(uptime) : null,
+            gpuPending: this.#nvidia?.pending ?? false,
             gpus: [...this.#nvidia?.cards ?? [], ...gpus],
         };
     }

@@ -13,6 +13,11 @@ export function temperature(celsius, fahrenheit = false) {
     return fahrenheit ? `${Math.round(celsius * 9 / 5 + 32)}°F` : `${Math.round(celsius)}°C`;
 }
 
+// The top bar has little room, and a degree sign there is clear without its unit.
+export function shortTemperature(celsius, fahrenheit = false) {
+    return temperature(celsius, fahrenheit).replace(/[CF]$/, '');
+}
+
 // Decimal units, like the Windows version: 1 kB = 1,000 bytes.
 export function rate(bytesPerSecond, bits = false) {
     if (!known(bytesPerSecond))

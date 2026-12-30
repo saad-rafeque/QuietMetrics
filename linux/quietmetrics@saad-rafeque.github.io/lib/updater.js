@@ -3,7 +3,9 @@ import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 
 import {readText} from './files.js';
-import {chooseUpdate, isGenuine, parseVersion, compareVersions, PACKAGE} from './release.js';
+import {
+    chooseUpdate, compareVersions, isGenuine, parseVersion, restoreUpdate, saveUpdate, PACKAGE,
+} from './release.js';
 
 const RELEASES = 'https://api.github.com/repos/saad-rafeque/QuietMetrics/releases?per_page=30';
 const DAY = 24 * 60 * 60;
@@ -36,6 +38,7 @@ export class Updater {
     #uuid;
     #installed;
     #onUpdate;
+    #onReady;
     #session = new Soup.Session({user_agent: 'QuietMetrics', timeout: 30});
     #cancellable = new Gio.Cancellable();
     #timeoutId = 0;
@@ -43,16 +46,33 @@ export class Updater {
     #fetch;
 
     // fetch is replaced in tests, which have no release to download.
-    constructor({settings, uuid, installed, onUpdate, fetch = null}) {
+    constructor({settings, uuid, installed, onUpdate, onReady, fetch = null}) {
         this.#fetch = fetch ?? (url => this.#download(url));
         this.#settings = settings;
         this.#uuid = uuid;
         this.#installed = installed;
         this.#onUpdate = onUpdate;
+        this.#onReady = onReady;
     }
 
     start() {
         this.#schedule(FIRST_CHECK_SECONDS);
+        this.#restore().catch(error => console.warn(`QuietMetrics: ${error.message}`));
+    }
+
+    // Brings back what was known before the screen was locked.
+    async #restore() {
+        const onDisk = parseVersion(await this.#versionIn(this.#target));
+        if (this.#cancellable.is_cancelled())
+            return;
+        const running = parseVersion(this.#installed);
+        if (onDisk && running && compareVersions(onDisk, running) > 0) {
+            this.#onReady();
+            return;
+        }
+        const update = restoreUpdate(this.#settings.get_string('available-update'), this.#installed);
+        if (update)
+            this.#onUpdate(update);
     }
 
     stop() {
@@ -88,6 +108,7 @@ export class Updater {
         if (this.#cancellable.is_cancelled())
             return;
         this.#settings.set_int64('last-update-check', now);
+        this.#settings.set_string('available-update', update ? saveUpdate(update) : '');
         if (update)
             this.#onUpdate(update);
     }
@@ -169,7 +190,7 @@ export class Updater {
             this.#session.send_and_read_async(message, GLib.PRIORITY_LOW, this.#cancellable, (session, result) => {
                 try {
                     const bytes = session.send_and_read_finish(result);
-                    // GitHub redirects downloads to its storage host; every hop must stay on HTTPS.
+                    // GitHub redirects downloads to its storage host, which must be HTTPS too.
                     if (message.get_uri().get_scheme() !== 'https')
                         throw new Error('The download left HTTPS');
                     if (message.get_status() !== Soup.Status.OK)

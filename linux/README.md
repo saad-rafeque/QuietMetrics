@@ -1,6 +1,6 @@
 # QuietMetrics for Linux
 
-A GNOME top bar version of QuietMetrics: CPU, RAM, swap, GPU temperature, upload and download. Click it for CPU temperature, disk, storage, uptime, and each GPU's load, VRAM, fan and power.
+A GNOME top bar version of QuietMetrics: CPU, RAM, swap, GPU temperature, upload and download. Click it for CPU temperature, disk, and each GPU's load, VRAM, fan and power.
 
 Works on GNOME 46, the version in Ubuntu 24.04.
 
@@ -13,6 +13,10 @@ Works on GNOME 46, the version in Ubuntu 24.04.
 
 To build the file yourself, run `./linux/package.sh`. Remove QuietMetrics with `gnome-extensions uninstall quietmetrics@saad-rafeque.github.io`.
 
+## Customize
+
+Open **Settings** from the menu. You can choose which readings show and in what order, the background (one for each reading, one for all, or none), icons or names, icon color, text and icon size, spacing, and the side of the top bar. High usage and temperatures turn amber at limits you set.
+
 ## Where readings come from
 
 | Reading | Source |
@@ -23,7 +27,7 @@ To build the file yourself, run `./linux/package.sh`. Remove QuietMetrics with `
 | Network | The interface that carries the default route |
 | Disk | All physical disks together |
 
-A reading that is missing or out of date shows **N/A**, never zero. RAM is total minus available memory. Network units are decimal, as in the Windows version.
+A reading that is missing or out of date shows **N/A**, never zero. Swap, CPU temperature and GPU readings are hidden in the top bar on a computer that doesn't have them. RAM is total minus available memory. Network units are decimal, as in the Windows version.
 
 A running `nvidia-smi` can stop an NVIDIA laptop card from sleeping. Turn off **Settings → Read GPU sensors** if that matters more than the temperature.
 
@@ -36,3 +40,7 @@ The checksum catches damaged or swapped files. It can't protect against someone 
 ## Test
 
 `gjs -m linux/tests/run.js` checks the calculations, sensors, process cleanup and updater. It needs `gjs`, `gir1.2-soup-3.0`, `zip` and `unzip`.
+
+## Icons
+
+[Material Symbols](https://fonts.google.com/icons) by Google, under the Apache License 2.0. The license is in the extension's `icons` folder.

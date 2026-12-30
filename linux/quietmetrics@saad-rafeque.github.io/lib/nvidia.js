@@ -3,7 +3,9 @@ import GLib from 'gi://GLib';
 
 import {NVIDIA_FIELDS, parseNvidiaLine} from './parse.js';
 
-const RETRY_SECONDS = 30;
+const FIRST_RETRY_SECONDS = 30;
+const LAST_RETRY_SECONDS = 15 * 60;
+const STARTUP_SECONDS = 15;
 
 // Keeps one nvidia-smi running and reads its lines as they arrive. Starting it
 // again for every sample would cost far more than the sample itself.
@@ -12,6 +14,8 @@ export class NvidiaReader {
     #process = null;
     #cancellable = null;
     #retryId = 0;
+    #retrySeconds = FIRST_RETRY_SECONDS;
+    #startTime = 0;
     #cards = new Map();
 
     constructor(interval) {
@@ -23,6 +27,7 @@ export class NvidiaReader {
         if (!program)
             return;
         this.#cancellable = new Gio.Cancellable();
+        this.#startTime = GLib.get_monotonic_time();
         try {
             this.#process = Gio.Subprocess.new([
                 program,
@@ -47,6 +52,12 @@ export class NvidiaReader {
         this.#process?.force_exit();
         this.#process = null;
         this.#cards.clear();
+    }
+
+    // True while nvidia-smi is still loading, which takes a second or two.
+    get pending() {
+        return this.#process !== null && this.#cards.size === 0 &&
+            GLib.get_monotonic_time() - this.#startTime < STARTUP_SECONDS * 1e6;
     }
 
     // A card that stopped reporting keeps its place but loses its old numbers.
@@ -74,18 +85,22 @@ export class NvidiaReader {
                 return;
             }
             const card = parseNvidiaLine(line);
-            if (card)
+            if (card) {
                 this.#cards.set(card.id, {card, time: GLib.get_monotonic_time()});
+                this.#retrySeconds = FIRST_RETRY_SECONDS;
+            }
             next();
         });
         next();
     }
 
     #scheduleRetry() {
-        this.#retryId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, RETRY_SECONDS, () => {
+        this.#retryId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, this.#retrySeconds, () => {
             this.#retryId = 0;
             this.start();
             return GLib.SOURCE_REMOVE;
         });
+        // A driver that is missing or broken should not cost a new process every 30 seconds.
+        this.#retrySeconds = Math.min(this.#retrySeconds * 2, LAST_RETRY_SECONDS);
     }
 }
