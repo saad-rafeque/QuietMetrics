@@ -106,6 +106,12 @@ internal sealed class CollisionScene {
             return true;
         },IntPtr.Zero);
         if(!success)throw new InvalidOperationException("Could not enumerate taskbar obstacles.");
+        // While Start or Search is open, Windows lifts the taskbar into a layer that
+        // EnumWindows leaves out. It is still there, above everything listed.
+        foreach(string cls in new[]{"Shell_TrayWnd","Shell_SecondaryTrayWnd"})for(IntPtr hwnd=IntPtr.Zero;(hwnd=Native.FindWindowEx(IntPtr.Zero,hwnd,cls,null))!=IntPtr.Zero;){
+            Native.Rect rect;if(windows.Any(x=>x.Handle==hwnd)||!Native.IsWindowVisible(hwnd)||!Native.GetWindowRect(hwnd,out rect)||rect.Box.Width<=0||rect.Box.Height<=0)continue;
+            uint process;CollisionNative.GetWindowThreadProcessId(hwnd,out process);windows.Add(new CollisionWindow{Handle=hwnd,Bounds=rect.Box,Process=process,Class=cls,Order=-1,Topmost=true,Shell=true});
+        }
         scene.TopLevelWindows.AddRange(windows);
         foreach(var window in windows.Where(x=>x.Class=="Shell_TrayWnd"||x.Class=="Shell_SecondaryTrayWnd").OrderBy(x=>x.Handle.ToInt64())){
             var monitor=System.Windows.Forms.Screen.FromHandle(window.Handle);
