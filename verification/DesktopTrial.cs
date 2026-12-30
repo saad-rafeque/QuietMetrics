@@ -37,6 +37,7 @@ internal static class DesktopTrial {
     [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint f,ref uint p,byte[] paths,ref uint m,byte[] modes,IntPtr t);
     [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(int[] packet);
     [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(int[] packet);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     static string exe,folder,settings;
     static IntPtr Bar{get{return FindWindow("Shell_TrayWnd",null);}}
     static void Resolution(uint w,uint h){
@@ -63,7 +64,7 @@ internal static class DesktopTrial {
     static void Dynamic(){
         Start("{}");Watch("idle",4000);
         var pads=new List<Process>();for(int i=0;i<6;i++){pads.Add(Process.Start(new ProcessStartInfo(i%2==0?"charmap.exe":"mspaint.exe")));Thread.Sleep(500);}Watch("apps-opening",5000);
-        var hit=Box(Bar);Key(0x5B);Watch("start-open",3000);Shot("start-full",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Key(0x5B);Watch("start-closed",3000);
+        var hit=Box(Bar);Key(0x5B);Watch("start-open",3000);Console.WriteLine("START foreground "+Class(GetForegroundWindow()));Taskbar(Bar);Shot("start-full",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Key(0x5B);Watch("start-closed",3000);
         var strip=Box(Strip());Click(strip.Right+3,strip.Y+strip.Height/2);Watch("taskbar-clicked",2500);
         SetCursorPos(hit.X+hit.Width/2,hit.Y+hit.Height/2);Watch("hover-apps",2500);SetCursorPos(5,5);
         IntPtr max=IntPtr.Zero;EnumWindows(delegate(IntPtr h,IntPtr p){if(Class(h)=="MSPaintApp"||Text(h).Contains("Paint"))max=h;return true;},IntPtr.Zero);if(max!=IntPtr.Zero){ShowWindow(max,3);SetForegroundWindow(max);Watch("maximized",3000);}

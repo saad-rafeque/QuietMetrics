@@ -58,12 +58,15 @@ internal static class StripPlacement {
     internal static Rectangle Place(IList<Rectangle> gaps,Rectangle bar,Size wanted,int smallest,Func<int,int> within,string alignment,int offset,int vertical){
         var usable=gaps.Where(x=>x.Width>=smallest&&x.Height>=wanted.Height).ToArray();if(usable.Length==0)usable=new[]{gaps.OrderByDescending(x=>(long)x.Width*x.Height).First()};
         double anchor=alignment=="left"?bar.Left:alignment=="center"?bar.Left+bar.Width/2.0:bar.Right,share=alignment=="left"?0:alignment=="center"?.5:1;
-        var start=Nearest(usable,wanted,within,anchor,share);var box=offset==0?start:Nearest(usable,wanted,within,start.Left+share*start.Width+offset,share);
+        // Centred apps leave equal space on both sides. Prefer the clock's side, so the
+        // strip does not switch sides whenever an app opens.
+        var start=Nearest(usable,wanted,within,anchor,share,alignment=="center"?bar.Width/8.0:0);var box=offset==0?start:Nearest(usable,wanted,within,start.Left+share*start.Width+offset,share,0);
         int top=box.Top+(box.Height-Math.Min(wanted.Height,box.Height))/2,height=Math.Min(wanted.Height,box.Height);
         return new Rectangle(box.Left,Math.Max(box.Top,Math.Min(box.Bottom-height,top+vertical)),box.Width,height);
     }
-    static Rectangle Nearest(Rectangle[] gaps,Size wanted,Func<int,int> within,double anchor,double share){
-        return gaps.Select(gap=>{int width=Math.Min(gap.Width,within(Math.Min(gap.Width,wanted.Width))),left=(int)Math.Max(gap.Left,Math.Min(gap.Right-width,Math.Round(anchor-share*width)));return new{Distance=Math.Abs(left+share*width-anchor),Box=new Rectangle(left,gap.Top,width,gap.Height)};}).OrderBy(x=>x.Distance).First().Box;
+    static Rectangle Nearest(Rectangle[] gaps,Size wanted,Func<int,int> within,double anchor,double share,double slack){
+        var found=gaps.Select(gap=>{int width=Math.Min(gap.Width,within(Math.Min(gap.Width,wanted.Width))),left=(int)Math.Max(gap.Left,Math.Min(gap.Right-width,Math.Round(anchor-share*width)));return new{Distance=Math.Abs(left+share*width-anchor),Box=new Rectangle(left,gap.Top,width,gap.Height)};}).ToArray();
+        double limit=found.Min(x=>x.Distance)+slack;return found.Last(x=>x.Distance<=limit).Box;
     }
 }
 internal sealed class TaskbarForm : Form {
@@ -116,8 +119,11 @@ internal sealed class TaskbarForm : Form {
         var s=sample;var p=prefs;bool fresh=s.Fresh;if(!wasVisible||!ReferenceEquals(rendered,s)||renderedBounds!=target||lastDark!=Theme.Dark||lastFresh!=fresh){RenderLayer();rendered=s;renderedBounds=target;lastDark=Theme.Dark;lastFresh=fresh;AccessibleName=string.Join(" · ",p.Metrics.Select(id=>Catalog.Items.First(m=>m.Id==id).Name+": "+Catalog.StripValue(id,s,p)))+". Click for details.";}
     }
     void HoverMetric(object sender,MouseEventArgs e){
-        if(drawing==null)return;var hit=drawing.HitAreas.FirstOrDefault(x=>x.Item1.Contains(e.Location));string id=hit==null?"":hit.Item2;if(id==hoverId)return;hoverId=id;var metric=Catalog.Items.FirstOrDefault(x=>x.Id==id);
-        tip.SetToolTip(this,metric==null?(id=="overflow"?"More readings · click for the dashboard":"QuietMetrics · click for the dashboard"):metric.Name+": "+Catalog.StripValue(id,sample,prefs)+" · sampled "+sample.Time.ToString("HH:mm:ss")+"\nClick for details · Right-click for settings");
+        if(drawing==null)return;var hit=drawing.HitAreas.FirstOrDefault(x=>x.Item1.Contains(e.Location));string id=hit==null?"":hit.Item2;if(id==hoverId)return;hoverId=id;ShowTip(id);}
+    // Beside the taskbar, not on it, where it would hide the clock and the readings.
+    void ShowTip(string id){var metric=Catalog.Items.FirstOrDefault(x=>x.Id==id);
+        string text=metric==null?(id=="overflow"?"More readings · click for the dashboard":"QuietMetrics · click for the dashboard"):metric.Name+": "+Catalog.StripValue(id,sample,prefs)+" · sampled "+sample.Time.ToString("HH:mm:ss")+"\nClick for details · Right-click for settings";
+        var size=TextRenderer.MeasureText(text,SystemFonts.StatusFont);int above=-size.Height-(int)(12*lastScale);tip.Show(text,this,0,Top+above>=Screen.FromControl(this).Bounds.Top?above:Height+4,8000);
     }
     void RenderLayer(){
         using(var bitmap=drawing.Render(Width,Height,sample,prefs)){
