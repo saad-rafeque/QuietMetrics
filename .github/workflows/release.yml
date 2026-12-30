@@ -29,7 +29,18 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $kind = if ($tag -like '*-beta.*') { '--prerelease' } else { '--latest' }
-          gh release create $tag QuietMetrics-portable.zip QuietMetrics-source.zip SHA256SUMS.txt --verify-tag $kind --title "QuietMetrics $($tag.Substring(1))" --notes-file ".github\release-notes\$tag.md"
+          $title = "QuietMetrics $($tag.Substring(1))"
+          $notes = ".github\release-notes\$tag.md"
+          $files = 'QuietMetrics-portable.zip', 'QuietMetrics-source.zip', 'SHA256SUMS.txt'
+          # Publishing on GitHub's release page creates the tag and an empty release.
+          cmd /c "gh release view $tag >nul 2>nul"
+          if ($LASTEXITCODE -eq 0) {
+            gh release edit $tag $kind --title $title --notes-file $notes
+            if ($LASTEXITCODE -ne 0) { throw 'Updating the release failed.' }
+            gh release upload $tag $files --clobber
+          } else {
+            gh release create $tag $files --verify-tag $kind --title $title --notes-file $notes
+          }
           if ($LASTEXITCODE -ne 0) { throw 'Publishing failed.' }
 
   # An older build must find, verify and install what was just published.

@@ -67,7 +67,7 @@ Set the release version in `src/AssemblyInfo.cs` and `app.manifest`. Tag the tes
 
 1. Set the version, such as `1.2.0` or `1.2.0-beta.2`, in `src/AssemblyInfo.cs` and `app.manifest`.
 2. Add the notes as `.github/release-notes/v<version>.md` and commit.
-3. Push the tag `v<version>`.
+3. Push the tag `v<version>`, or publish a release with that new tag on GitHub's [release page](https://github.com/saad-rafeque/QuietMetrics/releases/new). The workflow adds the notes and files.
 
 The `Publish release` workflow builds, tests and publishes, then checks that an older build can update itself from the result. A `-beta.N` version becomes a pre-release and never replaces the stable download link. Installed copies are notified within about a day.
 
