@@ -50,19 +50,3 @@ jobs:
           & $csc /nologo /out:DesktopTrial.exe /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.ServiceProcess.dll /r:System.Core.dll /r:"$wpf\UIAutomationClient.dll" /r:"$wpf\UIAutomationTypes.dll" /r:"$wpf\WindowsBase.dll" verification\DesktopTrial.cs
           if ($LASTEXITCODE -ne 0) { throw 'Trial did not build.' }
           & .\DesktopTrial.exe dist\QuietMetrics.exe verification\desktop-cases.txt ${{ matrix.part }}
-      - name: Temporary look at a real monitor's data
-        if: matrix.part == 'cpu'
-        continue-on-error: true
-        shell: powershell
-        run: |
-          Get-CimInstance Win32_Processor | Select-Object Name, Manufacturer, Description | Format-List
-          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO' -ErrorAction SilentlyContinue | Format-List DisplayVersion
-          Invoke-WebRequest -UseBasicParsing https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe -OutFile pawn.exe
-          Get-AuthenticodeSignature pawn.exe | Format-List Status, StatusMessage, SignerCertificate
-          Start-Process .\pawn.exe -ArgumentList '-install','-silent' -Wait
-          Invoke-WebRequest -UseBasicParsing https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.6/LibreHardwareMonitor.zip -OutFile lhm.zip
-          Expand-Archive lhm.zip lhm; Get-ChildItem lhm | Select-Object -First 5 Name
-          '<?xml version="1.0" encoding="utf-8"?><configuration><appSettings><add key="runWebServerMenuItem" value="true" /><add key="listenerPort" value="8085" /></appSettings></configuration>' | Set-Content lhm\LibreHardwareMonitor.config
-          Start-Process lhm\LibreHardwareMonitor.exe; Start-Sleep 20
-          Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle; Get-NetTCPConnection -State Listen | Where-Object LocalPort -eq 8085; Get-Content lhm\*.config -TotalCount 15
-          (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8085/data.json).Content | Select-Object -First 1 | ForEach-Object { $_.Substring(0, [Math]::Min(3500, $_.Length)) }
