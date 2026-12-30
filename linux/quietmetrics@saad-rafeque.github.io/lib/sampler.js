@@ -85,10 +85,10 @@ export class Sampler {
             await Promise.all([this.#cpuTemperature.scan(cancel), this.#kernelGpus?.scan(cancel)]);
         }
 
-        const [stat, meminfo, netdev, route, route6, diskstats, uptime, cpuTemperature, gpus, storage] =
+        const [stat, meminfo, netdev, route, route6, diskstats, cpuTemperature, gpus, storage] =
             await Promise.all([
                 proc('stat'), proc('meminfo'), proc('net/dev'), proc('net/route'), proc('net/ipv6_route'),
-                proc('diskstats'), proc('uptime'),
+                proc('diskstats'),
                 this.#cpuTemperature.read(cancel),
                 this.#kernelGpus?.read(cancel) ?? [],
                 filesystemUsage('/', cancel),
@@ -125,7 +125,6 @@ export class Sampler {
                 write: Parse.perSecond(before?.disk?.written, current.disk?.written, seconds),
             },
             storage,
-            uptime: uptime ? parseFloat(uptime) : null,
             gpuPending: this.#nvidia?.pending ?? false,
             gpus: [...this.#nvidia?.cards ?? [], ...gpus],
         };

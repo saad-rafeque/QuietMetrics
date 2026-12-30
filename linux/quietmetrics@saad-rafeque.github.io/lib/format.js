@@ -43,13 +43,7 @@ export function capacity(bytes) {
     return gib >= 1 ? `${gib.toFixed(1)} GiB` : `${Math.round(bytes / 2 ** 20)} MiB`;
 }
 
-export function duration(seconds) {
-    if (!known(seconds))
-        return UNKNOWN;
-    const minutes = Math.floor(seconds / 60);
-    const days = Math.floor(minutes / 1440);
-    const hours = Math.floor(minutes / 60) % 24;
-    if (days > 0)
-        return `${days} d ${hours} h`;
-    return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
+// The maker's name says little next to the model, and the menu has room for about 25 letters.
+export function shortGpuName(name) {
+    return name.replace(/^NVIDIA (GeForce )?(?=\S)/, '').replace(/ (Generation )?Laptop GPU$/, ' Laptop');
 }

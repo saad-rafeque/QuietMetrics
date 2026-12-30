@@ -35,7 +35,8 @@ equal([0, 999, 999.6, 7500, 99960, 999600, 5.3e6].map(v => F.rate(v)),
     ['0 B/s', '999 B/s', '1.0 kB/s', '7.5 kB/s', '100 kB/s', '1.0 MB/s', '5.3 MB/s'], 'rate');
 equal([F.rate(1000, true), F.rate(null)], ['8.0 kb/s', 'N/A'], 'rate bits');
 equal([F.capacity(8 * 2 ** 30), F.capacity(512 * 2 ** 20), F.capacity(2 ** 41)], ['8.0 GiB', '512 MiB', '2.0 TiB'], 'capacity');
-equal([F.duration(59), F.duration(3700), F.duration(90000)], ['0 min', '1 h 1 min', '1 d 1 h'], 'duration');
+equal(['NVIDIA GeForce RTX 4070 Ti SUPER', 'NVIDIA RTX 6000 Ada Generation Laptop GPU', 'Quadro M4000', 'AMD GPU'].map(F.shortGpuName),
+    ['RTX 4070 Ti SUPER', 'RTX 6000 Ada Laptop', 'Quadro M4000', 'AMD GPU'], 'short GPU names');
 
 equal([F.shortTemperature(39), F.shortTemperature(39, true), F.shortTemperature(null)], ['39°', '102°', 'N/A'], 'short temperature');
 
@@ -188,7 +189,7 @@ sampler.stop();
 const count = samples.length;
 equal(samples.every(sample => sample.complete && sample.cpu !== null && sample.disk.read !== null), true, 'no sample arrives without rates');
 equal(count >= 2 && samples[1].cpu >= 0 && samples[1].cpu <= 100, true, 'second sample has CPU usage');
-equal(samples[1].memory.percent > 0 && samples[1].storage.total > 0 && samples[1].uptime > 0, true, 'live readings');
+equal(samples[1].memory.percent > 0 && samples[1].storage.total > 0, true, 'live readings');
 await wait(1300);
 equal(samples.length, count, 'no samples after stop');
 

@@ -15,6 +15,7 @@ import {MenuContent} from './menu.js';
 const LAST_COMPACT_STEP = 3;
 const RECHECK_MS = 50;
 const WAITING = '–';
+const ZERO_WIDTH_SPACE = '\u200b';
 const HIGH_COLOR = '#ffb74d';
 const ICON_COLORS = {
     white: null, blue: '#8ab4f8', teal: '#80cbc4', green: '#a5d6a7', amber: '#ffcc80', purple: '#cfbcff',
@@ -247,7 +248,9 @@ class QuietMetricsIndicator extends PanelMenu.Button {
 
     _setValue(value, parts) {
         const {label} = value;
-        const markup = parts.map(({text, high}) => high ? `<span foreground="${HIGH_COLOR}">${text}</span>` : text).join('  ');
+        // St paints its own text color from the first character on, over any color that also
+        // starts there. The invisible first character lets every color start later and win.
+        const markup = ZERO_WIDTH_SPACE + parts.map(({text, high}) => high ? `<span foreground="${HIGH_COLOR}">${text}</span>` : text).join('  ');
         // Unchanged text costs no redraw.
         if (value.markup !== markup) {
             value.markup = markup;

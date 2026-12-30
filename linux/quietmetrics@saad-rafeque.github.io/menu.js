@@ -176,8 +176,6 @@ class QuietMetricsMenuContent extends St.BoxLayout {
         this.add_child(this.updateButton);
 
         const footer = new St.BoxLayout({style_class: 'quietmetrics-footer'});
-        this._uptime = label('', 'quietmetrics-caption', {x_expand: true});
-        footer.add_child(this._uptime);
         if (onMonitor)
             footer.add_child(this._button('monitor', 'System Monitor', onMonitor));
         footer.add_child(this._button('settings', 'Settings', onSettings));
@@ -247,8 +245,9 @@ class QuietMetricsMenuContent extends St.BoxLayout {
             gicon: this._icon(iconName), style_class: 'quietmetrics-small-icon', y_align: Clutter.ActorAlign.CENTER,
         }));
         box.add_child(label(text, ''));
+        box.x_align = Clutter.ActorAlign.CENTER;
         const button = new St.Button({
-            child: box, style_class: 'quietmetrics-button', can_focus: true, accessible_name: text,
+            child: box, style_class: 'quietmetrics-button', can_focus: true, x_expand: true, accessible_name: text,
         });
         button.connect('clicked', onClicked);
         return button;
@@ -327,7 +326,8 @@ class QuietMetricsMenuContent extends St.BoxLayout {
         sample.gpus.forEach((gpu, index) => {
             const row = this._gpuCards.get(gpu.id) ?? this._gpuCard(gpu.id);
             this._gpuBox.set_child_at_index(row.card, index);
-            setText(row.name, ids.length > 1 ? `GPU ${index + 1}  ·  ${gpu.name}` : gpu.name);
+            const name = Format.shortGpuName(gpu.name);
+            setText(row.name, ids.length > 1 ? `GPU ${index + 1}  ·  ${name}` : name);
             setText(row.temperature, gpu.asleep ? 'Asleep' : temperature(gpu.temperature));
             this._setHigh(row.temperature, gpu.temperature >= hot);
             row.facts.visible = !gpu.asleep;
@@ -351,6 +351,5 @@ class QuietMetricsMenuContent extends St.BoxLayout {
         this._setHigh(this._swap, swap?.percent >= highUsage);
         setText(this._read, Format.rate(disk.read));
         setText(this._write, Format.rate(disk.write));
-        setText(this._uptime, `Up ${Format.duration(sample.uptime)}`);
     }
 });
