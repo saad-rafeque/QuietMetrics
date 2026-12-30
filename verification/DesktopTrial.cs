@@ -45,6 +45,10 @@ internal static class DesktopTrial {
     static Rectangle At(){return Box(Strip());}
     static Rectangle Tray(){return Box(FindWindowEx(Bar,IntPtr.Zero,"TrayNotifyWnd",null));}
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,string t);
+    // Windows itself moves the free space when a notification icon comes or goes, and the
+    // clock changes width by a pixel or two. Any other movement is the app's own fault.
+    static bool Explained(int moved,int tray){return Math.Abs(moved)<=3||Math.Abs(moved-tray)<=3;}
+    static bool Stayed(Rectangle home,int tray){var now=At();bool ok=now.Size==home.Size&&Explained(now.X-home.X,Tray().Left-tray);if(now!=home)Console.WriteLine("MOVED "+Show(home)+" to "+Show(now)+", notification area "+tray+" to "+Tray().Left);return ok;}
     static IntPtr Bar{get{return FindWindow("Shell_TrayWnd",null);}}
     static void Resolution(uint w,uint h){
         var m=new Mode();m.Size=(ushort)Marshal.SizeOf(typeof(Mode));var seen=new HashSet<string>();bool found=false;var pick=m;for(int i=0;EnumDisplaySettings(null,i,ref m);i++){seen.Add(m.Width+"x"+m.Height);if(m.Width==w&&m.Height==h&&!found){found=true;pick=m;}}
@@ -69,14 +73,14 @@ internal static class DesktopTrial {
     static void Start(string json){Directory.CreateDirectory(folder);if(json!=null)File.WriteAllText(settings,json);using(Process.Start(new ProcessStartInfo(exe,"--background"){UseShellExecute=false})){}var clock=Stopwatch.StartNew();IntPtr s;while(clock.ElapsedMilliseconds<9000&&((s=Strip())==IntPtr.Zero||!IsWindowVisible(s)))Thread.Sleep(50);}
     static void Stop(){using(var p=Process.Start(new ProcessStartInfo(exe,"--exit"){UseShellExecute=false}))p.WaitForExit(5000);var clock=Stopwatch.StartNew();while(Process.GetProcessesByName("QuietMetrics").Length>0&&clock.ElapsedMilliseconds<5000)Thread.Sleep(50);string log=Path.Combine(folder,"errors.log");if(File.Exists(log)){Console.WriteLine("ERRORS "+File.ReadAllText(log));File.Delete(log);}}
     static void Dynamic(){
-        Start("{}");Require(Watch("idle",4000)==0,"the strip stays visible while idle");var home=At();
-        var pads=new List<Process>();for(int i=0;i<6;i++){pads.Add(Process.Start(new ProcessStartInfo(i%2==0?"charmap.exe":"mspaint.exe")));Thread.Sleep(500);}Require(Watch("apps-opening",5000)==0&&At()==home,"opening apps neither hides nor moves the strip");
-        var hit=Box(Bar);Key(0x5B);Watch("start-open",3000);Console.WriteLine("START foreground "+Class(GetForegroundWindow()));Taskbar(Bar);Shot("start-full",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Key(0x5B);Require(Watch("start-closed",3000)==0&&At()==home,"the strip is back as soon as Start closes");
+        Start("{}");Require(Watch("idle",4000)==0,"the strip stays visible while idle");var home=At();int homeTray=Tray().Left;
+        var pads=new List<Process>();for(int i=0;i<6;i++){pads.Add(Process.Start(new ProcessStartInfo(i%2==0?"charmap.exe":"mspaint.exe")));Thread.Sleep(500);}Require(Watch("apps-opening",5000)==0&&Stayed(home,homeTray),"opening apps neither hides nor moves the strip");
+        var hit=Box(Bar);Key(0x5B);Watch("start-open",3000);Console.WriteLine("START foreground "+Class(GetForegroundWindow()));Taskbar(Bar);Shot("start-full",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Key(0x5B);Require(Watch("start-closed",3000)==0&&Stayed(home,homeTray),"the strip is back as soon as Start closes");
         var strip=Box(Strip());Click(strip.Right+3,strip.Y+strip.Height/2);Require(Watch("taskbar-clicked",2500)==0,"clicking the taskbar does not hide the strip");
         SetCursorPos(hit.X+hit.Width/2,hit.Y+hit.Height/2);Require(Watch("hover-apps",2500)==0,"hovering over apps does not hide the strip");SetCursorPos(5,5);
         IntPtr max=IntPtr.Zero;EnumWindows(delegate(IntPtr h,IntPtr p){if(Class(h)=="MSPaintApp"||Text(h).Contains("Paint"))max=h;return true;},IntPtr.Zero);if(max!=IntPtr.Zero){ShowWindow(max,3);SetForegroundWindow(max);Require(Watch("maximized",3000)==0,"a maximized window does not hide the strip");}
         foreach(var name in new[]{"charmap","mspaint"})foreach(var p in Process.GetProcessesByName(name))try{p.Kill();}catch{}
-        Require(Watch("apps-closed",4000)==0&&At()==home,"closing apps neither hides nor moves the strip");Stop();
+        Require(Watch("apps-closed",4000)==0&&Stayed(home,homeTray),"closing apps neither hides nor moves the strip");Stop();
     }
     static AutomationElement Find(AutomationElement root,string name,int ms=4000){var clock=Stopwatch.StartNew();do{try{var e=root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,name),new NotCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text))));if(e!=null)return e;}catch{}Thread.Sleep(80);}while(clock.ElapsedMilliseconds<ms);Console.WriteLine("NOT FOUND "+name);return null;}
     static void Press(AutomationElement root,string name){var e=Find(root,name);if(e==null)return;object p;if(e.TryGetCurrentPattern(InvokePattern.Pattern,out p))((InvokePattern)p).Invoke();else if(e.TryGetCurrentPattern(TogglePattern.Pattern,out p))((TogglePattern)p).Toggle();else if(e.TryGetCurrentPattern(SelectionItemPattern.Pattern,out p))((SelectionItemPattern)p).Select();Thread.Sleep(700);}
@@ -100,7 +104,7 @@ internal static class DesktopTrial {
         Press(window,"Appearance");foreach(int v in new[]{7,12,18}){Slide(window,"Text size",v);Watch("ui-text"+v,900);}Slide(window,"Text size",9);foreach(int v in new[]{14,28}){Slide(window,"Icon size",v);Watch("ui-icon"+v,900);}Slide(window,"Icon size",18);
         Press(window,"Show short labels");Watch("ui-labels",900);Press(window,"Show short labels");
         Press(window,"Metrics");Press(window,"Network upload");Press(window,"Network download");Watch("ui-cpu-ram-only",900);Press(window,"GPU utilization");Press(window,"GPU temperature");Watch("ui-cpu-ram-gpu",900);Press(window,"RAM usage");Press(window,"GPU temperature");Watch("ui-cpu-gpu",900);Press(window,"RAM usage");Press(window,"Network upload");Press(window,"Network download");Press(window,"GPU temperature");Watch("ui-six",900);
-        Press(window,"Layout");Choose(window,"Taskbar alignment",0);Slide(window,"Move left / right",60);Watch("ui-final",900);Press(window,"Save changes");Watch("saved",1500);var kept=At();Stop();Start(null);Watch("restarted",2500);Require(At()==kept,"saved settings give the same strip after a restart");Console.WriteLine("JSON "+File.ReadAllText(settings));Stop();
+        Press(window,"Layout");Choose(window,"Taskbar alignment",0);Slide(window,"Move left / right",60);Watch("ui-final",900);Press(window,"Save changes");Watch("saved",1500);var kept=At();int keptTray=Tray().Left;Stop();Start(null);Watch("restarted",2500);Require(Stayed(kept,keptTray),"saved settings give the same strip after a restart");Console.WriteLine("JSON "+File.ReadAllText(settings));Stop();
     }
     static AutomationElement Top(string name,int ms){var clock=Stopwatch.StartNew();do{try{var e=AutomationElement.RootElement.FindFirst(TreeScope.Children,new PropertyCondition(AutomationElement.NameProperty,name));if(e!=null)return e;}catch{}Thread.Sleep(100);}while(clock.ElapsedMilliseconds<ms);return null;}
     static string Words(AutomationElement e){var all=new List<string>();foreach(AutomationElement t in e.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text)))all.Add(t.Current.Name);return string.Join(" / ",all);}
@@ -150,13 +154,13 @@ internal static class DesktopTrial {
         Directory.CreateDirectory(folder);File.WriteAllText(settings,json);
         using(Process.Start(new ProcessStartInfo(exe,"--background"){UseShellExecute=false})){}
         var clock=Stopwatch.StartNew();IntPtr strip=IntPtr.Zero;while(clock.ElapsedMilliseconds<9000&&(strip==IntPtr.Zero||!IsWindowVisible(strip))){Thread.Sleep(50);strip=Strip();}
-        long first=clock.ElapsedMilliseconds;int samples=0,hidden=0;var boxes=new List<string>();
-        for(;samples<50;samples++){if(strip==IntPtr.Zero||!IsWindowVisible(strip))hidden++;else{string b=Show(Box(strip));if(boxes.Count==0||boxes[boxes.Count-1]!=b)boxes.Add(b);}Thread.Sleep(80);}
-        Console.WriteLine("CASE "+name+" first "+first+"ms hidden "+hidden+"/"+samples+" boxes "+string.Join(" | ",boxes));
+        long first=clock.ElapsedMilliseconds;int samples=0,hidden=0;var boxes=new List<string>();var trays=new List<int>();
+        for(;samples<50;samples++){if(strip==IntPtr.Zero||!IsWindowVisible(strip))hidden++;else{string b=Show(Box(strip));if(boxes.Count==0||boxes[boxes.Count-1]!=b){boxes.Add(b);trays.Add(Tray().Left);}}Thread.Sleep(80);}
+        Console.WriteLine("CASE "+name+" first "+first+"ms hidden "+hidden+"/"+samples+" boxes "+string.Join(" | ",boxes)+" notification area "+string.Join(" | ",trays));
         var bar=Box(FindWindow("Shell_TrayWnd",null));Shot(name,bar);
         using(var p=Process.Start(new ProcessStartInfo(exe,"--exit"){UseShellExecute=false}))p.WaitForExit(5000);
-        clock.Restart();// The clock can change width by a pixel or two when its text changes.
-        var lefts=boxes.Select(x=>int.Parse(x.Split(',')[0])).ToArray();if(hidden>0||lefts.Length==0||lefts.Max()-lefts.Min()>3)Require(false,name+": the strip must be visible and still");while(Process.GetProcessesByName("QuietMetrics").Length>0&&clock.ElapsedMilliseconds<5000)Thread.Sleep(50);
+        clock.Restart();
+        var lefts=boxes.Select(x=>int.Parse(x.Split(',')[0])).ToArray();if(hidden>0||lefts.Length==0||Enumerable.Range(1,Math.Max(0,lefts.Length-1)).Any(i=>!Explained(lefts[i]-lefts[0],trays[i]-trays[0])))Require(false,name+": the strip must be visible and still");while(Process.GetProcessesByName("QuietMetrics").Length>0&&clock.ElapsedMilliseconds<5000)Thread.Sleep(50);
         string log=Path.Combine(folder,"errors.log");if(File.Exists(log)){Console.WriteLine("ERRORS "+File.ReadAllText(log));File.Delete(log);}
     }
     static int Main(string[] args){
