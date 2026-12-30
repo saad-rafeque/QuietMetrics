@@ -68,10 +68,29 @@ export function chooseUpdate(releases, installed) {
     return best;
 }
 
-export function isGenuine(sha256, sums, digest) {
+// Without GitHub's API there is only the release feed. It names the tags but not
+// their files, so the caller must still look for the Linux file in SHA256SUMS.txt.
+export function updatesFromFeed(feed, installed) {
+    const current = parseVersion(installed);
+    if (!current)
+        return [];
+    const tags = new Set([...(feed ?? '').matchAll(/\/saad-rafeque\/QuietMetrics\/releases\/tag\/(v[0-9a-z.-]+)"/g)]
+        .map(match => match[1]));
+    return [...tags].filter(tag => {
+        const version = parseVersion(tag);
+        return version && (!version.beta || current.beta) && compareVersions(version, current) > 0;
+    }).map(tag => describe(tag.slice(1), null)).sort((left, right) => compareVersions(right.version, left.version));
+}
+
+// The hash published for the Linux file, or null when there is not exactly one.
+export function publishedHash(sums) {
     const lines = (sums ?? '').split('\n').map(line => /^([0-9a-f]{64}) {2}(\S+)\s*$/.exec(line))
         .filter(match => match?.[2] === PACKAGE);
-    if (lines.length !== 1 || lines[0][1] !== sha256)
+    return lines.length === 1 ? lines[0][1] : null;
+}
+
+export function isGenuine(sha256, sums, digest) {
+    if (publishedHash(sums) !== sha256)
         return false;
     return digest === null || digest === `sha256:${sha256}`;
 }
