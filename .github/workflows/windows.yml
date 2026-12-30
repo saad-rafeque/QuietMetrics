@@ -19,6 +19,23 @@ jobs:
       - name: Build, test and package
         shell: powershell
         run: .\package.ps1
+      - name: Exercise NVIDIA and AMD driver calls with stand-in drivers
+        shell: powershell
+        run: |
+          foreach ($dll in 'nvml.dll', 'atiadlxx.dll') {
+            if (Test-Path "$env:WINDIR\System32\$dll") { throw "A real $dll is installed; refusing to replace it." }
+          }
+          & gcc -shared -static-libgcc -DFAKE_NVML -o nvml.dll verification\FakeDrivers.c
+          if ($LASTEXITCODE -ne 0) { throw 'Stand-in NVIDIA driver did not build.' }
+          & gcc -shared -static-libgcc -o atiadlxx.dll verification\FakeDrivers.c
+          if ($LASTEXITCODE -ne 0) { throw 'Stand-in AMD driver did not build.' }
+          Move-Item nvml.dll, atiadlxx.dll "$env:WINDIR\System32"
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $src = 'AssemblyInfo', 'GpuSensors', 'Sampler', 'Native', 'Settings', 'ReadingValidity', 'MetricLayout' | ForEach-Object { "src\$_.cs" }
+          & $csc /nologo /out:DriverCalls.exe /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.Management.dll verification\DriverCalls.cs $src
+          if ($LASTEXITCODE -ne 0) { throw 'Driver call check did not build.' }
+          & .\DriverCalls.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Driver call check failed.' }
       - name: Print test reports
         if: always()
         shell: powershell
