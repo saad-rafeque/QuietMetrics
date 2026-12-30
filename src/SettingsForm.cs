@@ -13,7 +13,7 @@ internal sealed class SettingsForm : GlassWindow {
     bool saved;
     public SettingsForm(MonitorContext ctx){
         context=ctx;original=ctx.Preferences.Copy();draft=original.Copy();draft.StartWithWindows=Config.StartupEnabled();
-        Title="QuietMetrics · Settings";Width=640;Height=720;WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        Title="QuietMetrics · Settings";Width=640;Height=Math.Min(720,SystemParameters.WorkArea.Height);WindowStartupLocation=WindowStartupLocation.CenterScreen;
         var root=new DockPanel();Surface.Child=root;var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);top.Children.Add(Header("Make it yours","QUIETMETRICS  /  PREFERENCES"));
         var nav=new Grid{Margin=new Thickness(0,0,0,22)};for(int i=0;i<4;i++)nav.ColumnDefinitions.Add(new ColumnDefinition());string[] labels={"Appearance","Layout","Metrics","Behavior"};
         for(int i=0;i<4;i++){int tab=i;var b=Glass.Button(labels[i],delegate{ShowTab(tab);});b.Margin=new Thickness(i==0?0:4,0,i==3?0:4,0);tabs.Add(b);Grid.SetColumn(b,i);nav.Children.Add(b);}top.Children.Add(nav);
@@ -31,7 +31,7 @@ internal sealed class SettingsForm : GlassWindow {
         AddRange(stack,"Space between metrics",0,48,draft.Spacing," px",delegate(int v){draft.Spacing=v;Preview();});
         AddRange(stack,"Move left / right",-2000,2000,draft.Offset," px",delegate(int v){draft.Offset=v;Preview();},10);
         stack.Children.Add(Toggle("Show short labels","CPU, RAM, UP… next to each icon",draft.ShowLabels,delegate(bool v){draft.ShowLabels=v;Preview();}));
-        stack.Children.Add(Glass.Text("Glass follows Windows' transparency and theme settings.",11,false,true,new Thickness(0,18,0,0)));
+        stack.Children.Add(Glass.Text("Taskbar height limits text and icon size. Use one row for the largest.",11,false,true,new Thickness(0,18,0,0)));
     }
     static void AddRange(StackPanel stack,string name,int min,int max,int value,string suffix,Action<int> change,int step=1){
         var label=Glass.Text(value+suffix,12,false,true);stack.Children.Add(Glass.Pair(Glass.Text(name),label));var slider=new Slider{Minimum=min,Maximum=max,Value=value,TickFrequency=step,IsSnapToTickEnabled=true,SmallChange=step,LargeChange=step,Height=26,Margin=new Thickness(0,6,0,10)};
@@ -44,11 +44,14 @@ internal sealed class SettingsForm : GlassWindow {
     }
     void Metrics(StackPanel stack){
         stack.Children.Add(Glass.Text("Choose your readings",16,true));stack.Children.Add(Glass.Text("Hover a taskbar icon to see its name and value.",12,false,true,new Thickness(0,6,0,14)));
-        foreach(var metric in Catalog.Items){var m=metric;stack.Children.Add(Toggle(m.Name,"",draft.Metrics.Contains(m.Id),delegate(bool v){if(v&&!draft.Metrics.Contains(m.Id))draft.Metrics.Add(m.Id);if(!v)draft.Metrics.Remove(m.Id);draft.Metrics=Catalog.Items.Where(x=>draft.Metrics.Contains(x.Id)).Select(x=>x.Id).ToList();Preview();},m.Id));}
+        foreach(var metric in Catalog.Items){var m=metric;stack.Children.Add(Toggle(m.Name,m.Id=="cputemp"?"Needs a one-time setup":"",draft.Metrics.Contains(m.Id),delegate(bool v){if(v&&!draft.Metrics.Contains(m.Id))draft.Metrics.Add(m.Id);if(!v)draft.Metrics.Remove(m.Id);if(v&&m.Id=="cputemp"&&double.IsNaN(context.Latest.CpuTemp)&&!CpuSetup.Installed)Dispatcher.BeginInvoke((Action)context.SetUpCpu);draft.Metrics=Catalog.Items.Where(x=>draft.Metrics.Contains(x.Id)).Select(x=>x.Id).ToList();Preview();},m.Id));}
     }
     void Behavior(StackPanel stack){
         stack.Children.Add(Toggle("Hide in fullscreen","Keep games and videos clear",draft.HideFullscreen,delegate(bool v){draft.HideFullscreen=v;Preview();}));
         stack.Children.Add(Toggle("Start with Windows","Off by default. Applied only when you save.",draft.StartWithWindows,delegate(bool v){draft.StartWithWindows=v;}));
+        stack.Children.Add(Toggle("Check for updates","Asks GitHub a few times a day and tells you. Nothing installs without your click.",draft.CheckForUpdates,delegate(bool v){draft.CheckForUpdates=v;Preview();}));
+        bool on=CpuSetup.Installed;var cpu=Glass.Button(on?"Turn off CPU temperature":"Turn on CPU temperature",delegate{if(CpuSetup.Installed)context.RemoveCpu();else context.SetUpCpu();});cpu.Content=on?"Turn off…":"Turn on…";cpu.VerticalAlignment=VerticalAlignment.Center;
+        var about=new StackPanel();about.Children.Add(Glass.Text("CPU temperature"));about.Children.Add(Glass.Text("Uses the PawnIO driver. Needs administrator permission once.",11,false,true,new Thickness(0,4,0,0)));var cpuRow=Glass.Pair(about,cpu);cpuRow.Margin=new Thickness(0,8,0,0);stack.Children.Add(cpuRow);
         var units=new ComboBox{ItemsSource=new[]{"KB/s · MB/s","Kbps · Mbps"},SelectedIndex=draft.NetworkUnits=="bits"?1:0,MinWidth=160,Padding=new Thickness(6)};units.SelectionChanged+=delegate{draft.NetworkUnits=units.SelectedIndex==1?"bits":"bytes";Preview();};var unitsRow=Glass.Pair(Glass.Text("Network units"),units);unitsRow.Margin=new Thickness(0,24,0,18);stack.Children.Add(unitsRow);
         var drives=DriveInfo.GetDrives().Where(x=>x.DriveType==DriveType.Fixed).Select(x=>x.Name).ToList();if(!drives.Contains(draft.Drive))drives.Add(draft.Drive);var drive=new ComboBox{ItemsSource=drives,SelectedItem=draft.Drive,MinWidth=160,Padding=new Thickness(6)};drive.SelectionChanged+=delegate{draft.Drive=(string)drive.SelectedItem;Preview();};stack.Children.Add(Glass.Pair(Glass.Text("Storage drive"),drive));
         stack.Children.Add(Glass.Text("Screens",14,true,false,new Thickness(0,26,0,6)));stack.Children.Add(Glass.Text("No selection follows the primary screen.",11,false,true));

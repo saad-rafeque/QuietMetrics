@@ -6,7 +6,10 @@ Use [GitHub private vulnerability reporting](https://github.com/saad-rafeque/Qui
 
 ## Runtime permissions and local data
 
-QuietMetrics runs under the signed-in user's Windows account. It reads operating-system counters and taskbar geometry. Enabling startup writes a per-user registry entry. The [distribution guide](docs/DISTRIBUTION.md#privacy-and-local-data) lists settings, logs and diagnostic files that may contain device information.
+QuietMetrics runs under the signed-in user's Windows account. It reads operating-system counters and taskbar geometry. Enabling startup writes a per-user registry entry.
+
+CPU temperature is off until the user turns it on. Its setup asks for administrator rights, installs the PawnIO driver after a fixed SHA-256 check, and adds a service that runs from `Program Files` and accepts no input. The app itself keeps running without administrator rights.
+ The [distribution guide](docs/DISTRIBUTION.md#privacy-and-local-data) lists settings, logs and diagnostic files that may contain device information.
 
 ## Release verification
 

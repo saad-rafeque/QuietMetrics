@@ -36,6 +36,10 @@ The Framework compiler accepts the older C# language supported by the installed 
 | `Program.cs` | Entry point/CLI, per-user single instance, UI lifecycle, tray, window coordination, power/session/network events, save/preview |
 | `Sampler.cs` | One-second sampling, immutable-by-convention published snapshots, baselines, demand-driven counters, route selection and sensor worker |
 | `ReadingValidity.cs` | Freshness, interval continuity, CPU and rate calculation validation |
+| `GpuSensors.cs` | GPU enumeration, temperature/fan/power, NVIDIA and AMD driver fallbacks, hardware-monitor sensor filtering |
+| `CpuTemperature.cs` | Shared-memory block of the temperature service, LibreHardwareMonitor and Core Temp readers, sensor choice |
+| `CpuDriver.cs` | PawnIO access, Intel and AMD registers, the Windows service and its setup |
+| `Notice.cs` | The app's own message window for updates and setup results |
 | `Native.cs` | Windows interop declarations and PDH counter wrapper |
 | `Settings.cs` | Preferences, persistence/startup/logging, metric catalog, value formatting |
 | `MetricLayout.cs` | Placement normalization, swaps, grid measurement and overflow fitting |
@@ -52,6 +56,11 @@ The Framework compiler accepts the older C# language supported by the installed 
 | `AssemblyInfo.cs` | Product, assembly and file version metadata |
 | `Checks.cs` | Self-test entry point, live sampler checks and diagnostics |
 | `CollisionChecks.cs` | Collision geometry/policy regression checks |
+| `Updater.cs` | Release check, checksum verification and executable replacement |
+| `UpdateChecks.cs` | Version order, channel, tampering and replacement checks |
+| `GpuChecks.cs` | Native structure sizes, sensor units, adapter matching and a live probe |
+| `CpuChecks.cs` | Temperature registers, service hand-over, monitor formats and driver modules |
+| `AuditChecks.cs` | Independent regressions from the audit: strip widths, DPI, tooltips, baselines |
 | `LayoutChecks.cs` | Grid normalization, swapping, measurement and randomized checks |
 | `UiChecks.cs` | Synthetic panel/icon/strip rendering and interaction checks |
 | `Layout.cs` | Older one-row fitting helper retained with its regression checks |
@@ -78,9 +87,9 @@ Save → normalized copies + atomic JSON replacement
 
 The STA entry point hosts a WPF application/message loop and WinForms tray/transparent windows. A WinForms UI timer normally checks for updates every 250 ms. Sampling uses a separate thread-pool timer, normally once per second. A gate prevents overlapping sampler ticks. The sampler publishes one latest snapshot instead of queuing every sample; a delayed UI therefore cannot replay a backlog as current data. Published objects should be treated as immutable.
 
-Power/session notifications can arrive away from the UI thread. Pause/resume flags and generation numbers invalidate old work. The publication lock prevents an in-flight pre-reset sample replacing a post-reset snapshot. A scheduling interval outside 250–2500 ms resets rate baselines. Freshness is based on `GetTickCount64`; network rate intervals use `Stopwatch` ticks. Wall-clock timestamps are display metadata.
+Power/session notifications can arrive away from the UI thread. Pause/resume flags and generation numbers invalidate old work. The publication lock prevents an in-flight pre-reset sample replacing a post-reset snapshot. An interval above 2500 ms resets rate baselines; a timer callback less than 250 ms after the previous one is skipped. Freshness is based on `GetTickCount64`; network rate intervals use `Stopwatch` ticks. Wall-clock timestamps are display metadata.
 
-The UI keeps at most 60 recent snapshots and clears history across sampling generations. Graph drawing breaks across discontinuities. PDH queries are disposed when no longer demanded, and failed query creation/reading uses bounded retry timing. A sensor query runs on at most one background worker; stale/old-generation results cannot become a new reading. WMI enumeration requests have a timeout, but shutdown does not wait indefinitely for an unresponsive provider.
+The UI keeps at most 60 recent snapshots and clears history across sampling generations. Graph drawing breaks across discontinuities. CPU, pagefile and disk counters use separate queries, so a counter that is missing on a computer cannot reset the others. PDH queries are disposed when no longer demanded, and failed query creation/reading uses bounded retry timing. A sensor query runs on at most one background worker; stale/old-generation results cannot become a new reading. WMI enumeration requests have a timeout, but shutdown does not wait indefinitely for an unresponsive provider.
 
 The taskbar locator uses one background accessibility worker, event-triggered invalidation and periodic native checks. Avoid moving UI Automation work onto the UI thread or creating unlimited replacement threads when a provider stalls. Invalid geometry must not be reused indefinitely.
 
@@ -140,9 +149,29 @@ Reject rollback, zero/too-short intervals and intervals longer than 2.5 seconds.
 
 Collect `\GPU Engine(*)\Utilization Percentage`. Group per-process instances by their `luid_...` physical-engine identity, sum each group's process contributions, select the largest engine value and clamp to 0–100. Require valid PDH status and two samples. The native counter-array allocation is bounded and always released. Unsupported drivers/counters remain unavailable. Collection runs when GPU is selected or the dashboard is visible.
 
-### Temperature
+### GPU temperature
 
-Query WMI namespaces `root\LibreHardwareMonitor` and `root\OpenHardwareMonitor` for temperature sensors. Display the highest valid reported value and its label. The application does not install or start those providers. Requests occur at most every 15 seconds while details are visible; cached results expire after 30 seconds. The reading's age uses query-start time so a slow response cannot appear newly measured.
+`KernelGpu` enumerates adapters with `D3DKMTEnumAdapters2`, skips software, indirect, display-only and compute-only ones, and requests `KMTQAITYPE_ADAPTERPERFDATA`. Temperature and power arrive in tenths. Drivers leave unsupported values at zero, so zero becomes `NaN`. Accept only temperatures above 0 and up to 150 °C.
+
+For an NVIDIA or AMD adapter that Windows has never reported, `GpuProbe` opens the driver's own library: `nvml.dll`, or `atiadlxx.dll` through the Overdrive interface that the card supports. Match results by PCI bus and device, never by list position. Do not poll these libraries when Windows already answers: that can keep a laptop GPU awake. The last fallback is the hardware monitor's `GPU Core` sensor, used only when one GPU of that vendor exists.
+
+Reads run every two seconds on at most one background worker and expire after six seconds. Reset the state with the other baselines. `Snapshot.GpuTemp` is the hottest adapter; `Snapshot.Gpus` holds all of them. Video memory in use comes from `\GPU Adapter Memory(*)\Dedicated Usage`, joined by adapter LUID, while details are visible.
+
+### CPU temperature
+
+Reading the sensor needs a kernel driver, and PawnIO admits only administrators. The app runs without those rights, so `CpuService` reads for it as a Windows service and publishes one value in the shared memory block `Global\QuietMetrics-CpuTemperature`. Users can read that block; nothing can be sent to the service. A reading older than eight seconds counts as missing.
+
+- **Intel:** `TjMax` (MSR 1A2h) minus the package readout (1B1h), asked on each processor package, or the hottest core (19Ch) without a package sensor.
+- **AMD family 17h, 19h and 1Ah:** register 59800h, with the range shift and model offsets of Linux `k10temp`. Hold `Global\Access_PCI` while reading, as other monitors do.
+- Reject zero, all-ones and out-of-range values. Never use an ACPI thermal zone: it often isn't the processor.
+
+`CpuSetup` runs elevated. It installs PawnIO from its official release after checking a fixed SHA-256, and runs the service from `Program Files`, where only administrators can replace the file. To move to a newer PawnIO, change the address and hash together. `assets/pawnio` holds the signed modules and their license.
+
+Without the service, `MonitorServer` reads LibreHardwareMonitor's local web server, `CoreTemp` its shared memory, and WMI serves older monitors.
+
+### Hottest sensor
+
+Use every temperature that a running hardware monitor supplies. Drop limits and margins such as `Distance to TjMax`, which rise as the CPU cools, then display the highest value and its label. The application does not install or start those providers. A running monitor is asked every three seconds while its values are needed. Without one, the app looks again every 10 seconds with the dashboard open and every 30 seconds otherwise. The reading's age uses query-start time so a slow response cannot appear newly measured.
 
 ### Formatting
 
@@ -154,7 +183,7 @@ The strip is a layered, non-activating tool window drawn with `UpdateLayeredWind
 
 Native geometry locates `Shell_TrayWnd` and `Shell_SecondaryTrayWnd`, the notification area and foreign taskbar overlays. It inspects descendant windows too: applications such as TrafficMonitor can embed a child window inside Explorer's taskbar rather than exposing a separate top-level overlay. Custom desk bands and foreign embedded windows must consume space even when they are absent from an accessibility button query. Shell container geometry is fingerprinted so changing bounds invalidate the previous layout.
 
-Accessibility supplies occupied app-button/control rectangles. Occupied spans are clipped to the bar, padded, merged and subtracted from the available interval. Grid columns are fitted into a verified gap, and alignment/offsets are clamped to it. Native checks normally run every 500 ms, accessibility has a one-second fallback, and relevant window events request coalesced scans with a minimum 250 ms spacing. Published geometry expires after 2500 ms rather than remaining authoritative after a hung provider. Before placement, a lightweight native check verifies that the proposed rectangle still avoids native obstacles. If Explorer rises above the strip, z-order is repaired when needed rather than forced on every UI tick.
+Accessibility supplies occupied app-button/control rectangles. Occupied spans are clipped to the bar, padded, merged and subtracted from the available interval. `StripPlacement` aligns the strip to the whole taskbar, applies the offset and takes the nearest gap that fits, closing up columns before it leaves a reading out. Native checks normally run every 500 ms, accessibility has a one-second fallback, and relevant window events request coalesced scans with a minimum 250 ms spacing. Published geometry expires after 2500 ms rather than remaining authoritative after a hung provider. Before placement, a lightweight native check verifies that the proposed rectangle still avoids native obstacles. While geometry is being measured again, `TaskbarForm.Hold` keeps the strip where it is for up to three seconds unless something covers that spot; hiding it on every scan made it flicker. While Start or Search is open, Windows lifts the taskbar above all normal windows and `EnumWindows` leaves it out, so `CollisionScene` looks it up by class. If Explorer rises above the strip, z-order is repaired when needed rather than forced on every UI tick.
 
 The overlay design has an inherent boundary: Windows does not reserve this free area for QuietMetrics. Another program can move into it after a check. Native revalidation and invalidation reduce that race; on uncertainty, hiding is preferable to drawing over controls. A provider that does not expose its visible bounds or a shell that draws multiple widgets into one inaccessible surface can prevent precise placement. Vertical and very small taskbars have less usable space. Keep physical Windows taskbar, mixed-DPI, auto-hide and shell-modification cases in the release test matrix.
 

@@ -1,0 +1,6 @@
+default | {}
+left | {"Alignment":"left"}
+center | {"Alignment":"center"}
+one-row | {"LayoutRows":1}
+big-text | {"FontSize":18}
+all | {"Metrics":["cpu","ram","up","down","gpu","gputemp","page","disk","read","write","used","free","cputemp"]}

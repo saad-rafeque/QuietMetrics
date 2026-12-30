@@ -22,6 +22,8 @@ internal sealed class TaskbarSpace {
     internal bool FreshAt(long now){return !Invalidated&&Stamp>0&&now>=Stamp&&now-Stamp<=MaximumAge;}
 }
 
+// Lifted: the taskbar is above every normal window because Start or Search is open.
+internal enum StripState {Clear,Checking,Blocked,Lifted}
 internal sealed class TaskbarLocator : IDisposable {
     const int PollInterval=500,ScanInterval=1000,MinimumScanInterval=250;
     readonly object gate=new object();
@@ -31,7 +33,8 @@ internal sealed class TaskbarLocator : IDisposable {
     readonly uint ownProcess=CollisionNative.CurrentProcessId();
     readonly CollisionNative.WinEventProc eventCallback;
     GCHandle callbackRoot;
-    IntPtr eventHook;
+    IntPtr eventHook,foregroundHook;
+    internal event Action ForegroundChanged;
     int pollBusy,revision;
     bool scanning,refreshRequested=true,allowFullscreen;
     volatile bool disposed,paused;
@@ -41,22 +44,22 @@ internal sealed class TaskbarLocator : IDisposable {
 
     // This is a native-only guard on the UI thread. Accessibility always remains
     // on the bounded worker, so a slow Explorer provider cannot hang rendering.
-    internal bool CanPlace(TaskbarSpace space,Rectangle target,IntPtr strip,out bool raise){
-        raise=false;if(!space.IsFresh||!space.Gaps.Any(x=>x.Contains(target)))return false;
-        bool allow;CollisionScene expected;lock(gate){if(disposed||paused)return false;allow=allowFullscreen;expected=scene;}
+    internal StripState CheckPlace(TaskbarSpace space,Rectangle target,IntPtr strip,out bool raise){
+        raise=false;bool allow;CollisionScene expected;lock(gate){if(disposed||paused)return StripState.Blocked;allow=allowFullscreen;expected=scene;}
         try{
             var observed=CollisionScene.Capture(ownProcess,allow);
-            if(expected==null||!expected.SameGeometry(observed)){
-                lock(gate){if(disposed||paused)return false;scene=observed;refreshRequested=true;InvalidateLocked();}
-                ChangeTimer(0);return false;
-            }
+            bool changed=expected==null||!expected.SameGeometry(observed);
+            if(changed){lock(gate){if(disposed||paused)return StripState.Blocked;scene=observed;refreshRequested=true;InvalidateLocked();}ChangeTimer(0);}
             var bar=observed.Bars.FirstOrDefault(x=>x.Handle==space.Handle);
-            if(bar==null||bar.Bounds!=space.Bounds)return false;
+            if(bar==null||!bar.Bounds.Contains(target))return StripState.Blocked;
+            if(observed.TopLevelWindows.Any(x=>x.Handle==bar.Handle&&x.Order<0))return StripState.Lifted;
             int padding=(int)Math.Ceiling(8*bar.Scale);var expanded=target;expanded.Inflate(padding,padding);
-            if(bar.Obstacles.Any(x=>CollisionGeometry.Intersects(expanded,x)))return false;
+            if(bar.Obstacles.Any(x=>CollisionGeometry.Intersects(expanded,x)))return StripState.Blocked;
             raise=CollisionGeometry.IsAbove(space.Handle,strip,observed.TopLevelWindows);
-            return space.IsFresh;
-        }catch(Exception ex){RequestRefresh();LogLimited(ex);return false;}
+            // No free area at all usually means that the taskbar could not be read just now.
+            if(changed||!space.IsFresh||bar.Bounds!=space.Bounds||space.Gaps.Count==0)return StripState.Checking;
+            return space.Gaps.Any(x=>x.Contains(target))?StripState.Clear:StripState.Blocked;
+        }catch(Exception ex){RequestRefresh();LogLimited(ex);return StripState.Blocked;}
     }
 
     internal bool AllowFullscreen {
@@ -75,6 +78,7 @@ internal sealed class TaskbarLocator : IDisposable {
         // The periodic fallback also works in diagnostics without that loop.
         eventCallback=OnWindowEvent;callbackRoot=GCHandle.Alloc(eventCallback);
         eventHook=CollisionNative.SetWinEventHook(0x8000,0x800b,IntPtr.Zero,eventCallback,0,0,2);
+        foregroundHook=CollisionNative.SetWinEventHook(3,3,IntPtr.Zero,eventCallback,0,0,2);
         worker=new Thread(ScanLoop){IsBackground=true,Name="QuietMetrics taskbar scan"};
         worker.SetApartmentState(ApartmentState.MTA);worker.Start();
         timer.Change(0,PollInterval);
@@ -92,6 +96,7 @@ internal sealed class TaskbarLocator : IDisposable {
     void InvalidateLocked(){revision++;foreach(var space in Spaces)space.Invalidated=true;}
 
     void OnWindowEvent(IntPtr hook,uint kind,IntPtr hwnd,int objectId,int childId,uint thread,uint time){
+        if(kind==3){var changed=ForegroundChanged;if(!disposed&&!paused&&changed!=null)changed();return;}
         if(disposed||paused||hwnd==IntPtr.Zero||!CollisionGeometry.IsLayoutEvent(kind))return;
         try {
             var current=Spaces;IntPtr root=CollisionNative.GetAncestor(hwnd,2);
@@ -186,7 +191,8 @@ internal sealed class TaskbarLocator : IDisposable {
     void LogLimited(Exception ex){lock(gate){if(disposed||Native.Now<nextErrorLog)return;nextErrorLog=Native.Now+60000;}Config.Log(ex);}
     internal static bool Fullscreen(Screen screen){
         IntPtr hwnd=Native.GetForegroundWindow();string cls=Native.ClassName(hwnd);
-        if(cls=="Progman"||cls=="WorkerW"||cls=="Shell_TrayWnd"||cls=="Shell_SecondaryTrayWnd")return false;
+        if(cls=="Progman"||cls=="WorkerW"||cls=="Shell_TrayWnd"||cls=="Shell_SecondaryTrayWnd"||CollisionNative.ShellSurface(hwnd,cls))return false;
+        if(CollisionGeometry.IsMaximizedNotFullscreen(CollisionNative.IsZoomed(hwnd),CollisionNative.Style(hwnd),cls))return false;
         Native.Rect r;if(Native.DwmGetWindowAttribute(hwnd,9,out r,Marshal.SizeOf(typeof(Native.Rect)))!=0&&!Native.GetWindowRect(hwnd,out r))return false;
         Rectangle b=screen.Bounds;return r.Left<=b.Left&&r.Top<=b.Top&&r.Right>=b.Right&&r.Bottom>=b.Bottom;
     }
@@ -194,6 +200,7 @@ internal sealed class TaskbarLocator : IDisposable {
         lock(gate){if(disposed)return;disposed=true;InvalidateLocked();}
         timer.Dispose();
         if(eventHook!=IntPtr.Zero){CollisionNative.UnhookWinEvent(eventHook);eventHook=IntPtr.Zero;}
+        if(foregroundHook!=IntPtr.Zero){CollisionNative.UnhookWinEvent(foregroundHook);foregroundHook=IntPtr.Zero;}
         if(callbackRoot.IsAllocated)callbackRoot.Free();
         if(worker==null)scanSignal.Dispose();else SignalScan();
         // A stalled provider owns at most one background worker; shutdown does not wait.

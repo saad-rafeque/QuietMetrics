@@ -1,0 +1,52 @@
+name: Real taskbar trial
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  taskbar:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+        part: [static, dynamic, settings, update, cpu]
+    runs-on: ${{ matrix.os }}
+    # Work in progress may fail without a "Run failed" email. Marking the pull
+    # request ready runs everything again, and then a failure counts.
+    continue-on-error: ${{ github.event.pull_request.draft == true }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Run the app on the taskbar
+        shell: powershell
+        run: |
+          if ('${{ matrix.part }}' -eq 'update') {
+            $path = 'src\AssemblyInfo.cs'
+            [IO.File]::WriteAllText($path, ([IO.File]::ReadAllText($path) -replace 'InformationalVersion\("[^"]+"\)', 'InformationalVersion("0.0.1-beta.1")'))
+          }
+          .\build.ps1
+          if ('${{ matrix.part }}' -eq 'update') {
+            # Without GitHub's API, the update must still arrive through the release feed.
+            New-Item -ItemType Directory feed | Out-Null
+            Copy-Item dist\QuietMetrics.exe feed
+            $hosts = "$env:WINDIR\System32\drivers\etc\hosts"
+            $before = [IO.File]::ReadAllText($hosts)
+            [IO.File]::WriteAllText($hosts, "$before`r`n127.0.0.1 api.github.com`r`n")
+            Clear-DnsClientCache
+            $run = Start-Process feed\QuietMetrics.exe -ArgumentList '--update' -Wait -PassThru
+            [IO.File]::WriteAllText($hosts, $before)
+            Clear-DnsClientCache
+            $now = (Get-Item feed\QuietMetrics.exe).VersionInfo.ProductVersion
+            if ($run.ExitCode -ne 0 -or $now -eq '0.0.1-beta.1') { Get-Content "$env:LOCALAPPDATA\QuietMetrics\errors.log" -ErrorAction SilentlyContinue; throw "The feed update ended with $($run.ExitCode) at $now." }
+            Write-Output "PASS: with the GitHub API blocked, 0.0.1-beta.1 updated itself to $now"
+          }
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $wpf = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF"
+          & $csc /nologo /out:DesktopTrial.exe /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.ServiceProcess.dll /r:System.Core.dll /r:"$wpf\UIAutomationClient.dll" /r:"$wpf\UIAutomationTypes.dll" /r:"$wpf\WindowsBase.dll" verification\DesktopTrial.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Trial did not build.' }
+          & .\DesktopTrial.exe dist\QuietMetrics.exe verification\desktop-cases.txt ${{ matrix.part }}
