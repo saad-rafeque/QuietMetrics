@@ -11,7 +11,7 @@ internal static class UiChecks {
     static string Output=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"verification");
     static void Require(bool value,string message){if(!value)throw new Exception(message);}
     internal static int Run(){
-        Directory.CreateDirectory(Output);var report=new List<string>();
+        Directory.CreateDirectory(Output);var report=new List<string>();bool audit=true;
         try{
             var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
             using(var context=new MonitorContext(true,true)){
@@ -29,10 +29,11 @@ internal static class UiChecks {
                 using(var settings=new SettingsForm(context)){var layout=Descendants<Button>((DependencyObject)settings.Content).First(x=>Convert.ToString(x.Content)=="Layout");layout.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Render(settings,"settings-layout");Require(Descendants<LayoutEditor>((DependencyObject)settings.Content).Count()==1,"Layout editor appears");var move=Descendants<Button>((DependencyObject)settings.Content).First(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Move reading right");int before=context.Preferences.Placements.First(x=>x.Id=="cpu").Column;move.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Require(context.Preferences.Placements.First(x=>x.Id=="cpu").Column==before+1,"Layout move previews immediately");}
                 report.Add("PASS: layout editor opens; arrow movement previews immediately");
                 using(var settings=new SettingsForm(context)){var behavior=Descendants<Button>((DependencyObject)settings.Content).First(x=>Convert.ToString(x.Content)=="Behavior");behavior.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Render(settings,"settings-behavior");Require(Descendants<ComboBox>((DependencyObject)settings.Content).Count()==2,"Units and storage controls");}
+                audit=AuditChecks.Run(report,context);
             }
             RenderIcons(report);
             RenderStrips(report);
-            File.WriteAllLines(Path.Combine(Output,"ui-checks.txt"),report);app.Shutdown();return 0;
+            File.WriteAllLines(Path.Combine(Output,"ui-checks.txt"),report);app.Shutdown();return audit?0:1;
         }catch(Exception ex){report.Add("FAIL: "+ex);File.WriteAllLines(Path.Combine(Output,"ui-checks.txt"),report);return 1;}
     }
     static IEnumerable<T> Descendants<T>(DependencyObject parent)where T:DependencyObject{for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++){var child=VisualTreeHelper.GetChild(parent,i);if(child is T)yield return(T)child;foreach(var nested in Descendants<T>(child))yield return nested;}}

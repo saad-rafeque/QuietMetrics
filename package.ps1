@@ -5,10 +5,11 @@ $dist = Join-Path $projectRoot 'dist'
 if (-not $UseCurrentBuild) { & (Join-Path $projectRoot 'build.ps1') }
 $exe = Join-Path $dist 'QuietMetrics.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw 'Build the application first.' }
-foreach ($check in @('--self-test', '--ui-test')) {
+$failed = @(foreach ($check in @('--self-test', '--ui-test')) {
     $run = Start-Process -FilePath $exe -ArgumentList $check -WindowStyle Hidden -Wait -PassThru
-    if ($run.ExitCode -ne 0) { throw "Verification failed: $check. Inspect dist test reports." }
-}
+    if ($run.ExitCode -ne 0) { $check }
+})
+if ($failed.Count -gt 0) { throw "Verification failed: $($failed -join ', '). Inspect dist test reports." }
 $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
 @("QuietMetrics $([System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion)",
   "Built/packaged UTC: $([DateTime]::UtcNow.ToString('o'))", "QuietMetrics.exe SHA-256: $hash",
