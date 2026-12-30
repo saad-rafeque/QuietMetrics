@@ -52,7 +52,7 @@ if ($qmDiagnostic.ExitCode -ne 0) { throw 'Diagnostic collection failed.' }
 Get-Content -LiteralPath .\diagnostics.json
 ```
 
-The mode samples for approximately seven seconds, then writes `diagnostics.json` beside the executable. It records sampled values, adapter/sensor descriptions, detected taskbar bounds and free gaps. It does not send the file anywhere. A numeric `null` indicates an unavailable diagnostic reading; it is not zero.
+The mode samples for approximately seven seconds, then writes `diagnostics.json` beside the executable. It records sampled values, each GPU with its temperature and the source of that reading, adapter/sensor descriptions, detected taskbar bounds and free gaps. It does not send the file anywhere. A numeric `null` indicates an unavailable diagnostic reading; it is not zero.
 
 Run taskbar diagnostics in the same interactive Windows session where the issue occurs. A locked, remote, disconnected or noninteractive desktop can expose a different window tree or no normal taskbar. An empty taskbar list in that environment does not identify the same cause as an empty list on an unlocked local desktop.
 
@@ -101,7 +101,7 @@ For CPU/RAM development verification, `verification/CounterComparison.cs` is a s
 $qmCompiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $qmCompareSources = @(
     '.\verification\CounterComparison.cs', '.\src\Sampler.cs',
-    '.\src\Native.cs', '.\src\Settings.cs',
+    '.\src\Native.cs', '.\src\GpuSensors.cs', '.\src\Settings.cs',
     '.\src\ReadingValidity.cs', '.\src\MetricLayout.cs'
 )
 & $qmCompiler /nologo /target:exe /out:verification\CounterComparison.exe /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.Management.dll $qmCompareSources

@@ -36,6 +36,7 @@ The Framework compiler accepts the older C# language supported by the installed 
 | `Program.cs` | Entry point/CLI, per-user single instance, UI lifecycle, tray, window coordination, power/session/network events, save/preview |
 | `Sampler.cs` | One-second sampling, immutable-by-convention published snapshots, baselines, demand-driven counters, route selection and sensor worker |
 | `ReadingValidity.cs` | Freshness, interval continuity, CPU and rate calculation validation |
+| `GpuSensors.cs` | GPU enumeration, temperature/fan/power, NVIDIA and AMD driver fallbacks, hardware-monitor sensor filtering |
 | `Native.cs` | Windows interop declarations and PDH counter wrapper |
 | `Settings.cs` | Preferences, persistence/startup/logging, metric catalog, value formatting |
 | `MetricLayout.cs` | Placement normalization, swaps, grid measurement and overflow fitting |
@@ -52,6 +53,8 @@ The Framework compiler accepts the older C# language supported by the installed 
 | `AssemblyInfo.cs` | Product, assembly and file version metadata |
 | `Checks.cs` | Self-test entry point, live sampler checks and diagnostics |
 | `CollisionChecks.cs` | Collision geometry/policy regression checks |
+| `GpuChecks.cs` | Native structure sizes, sensor units, adapter matching and a live probe |
+| `AuditChecks.cs` | Independent regressions from the audit: strip widths, DPI, tooltips, baselines |
 | `LayoutChecks.cs` | Grid normalization, swapping, measurement and randomized checks |
 | `UiChecks.cs` | Synthetic panel/icon/strip rendering and interaction checks |
 | `Layout.cs` | Older one-row fitting helper retained with its regression checks |
@@ -78,9 +81,9 @@ Save → normalized copies + atomic JSON replacement
 
 The STA entry point hosts a WPF application/message loop and WinForms tray/transparent windows. A WinForms UI timer normally checks for updates every 250 ms. Sampling uses a separate thread-pool timer, normally once per second. A gate prevents overlapping sampler ticks. The sampler publishes one latest snapshot instead of queuing every sample; a delayed UI therefore cannot replay a backlog as current data. Published objects should be treated as immutable.
 
-Power/session notifications can arrive away from the UI thread. Pause/resume flags and generation numbers invalidate old work. The publication lock prevents an in-flight pre-reset sample replacing a post-reset snapshot. A scheduling interval outside 250–2500 ms resets rate baselines. Freshness is based on `GetTickCount64`; network rate intervals use `Stopwatch` ticks. Wall-clock timestamps are display metadata.
+Power/session notifications can arrive away from the UI thread. Pause/resume flags and generation numbers invalidate old work. The publication lock prevents an in-flight pre-reset sample replacing a post-reset snapshot. An interval above 2500 ms resets rate baselines; a timer callback less than 250 ms after the previous one is skipped. Freshness is based on `GetTickCount64`; network rate intervals use `Stopwatch` ticks. Wall-clock timestamps are display metadata.
 
-The UI keeps at most 60 recent snapshots and clears history across sampling generations. Graph drawing breaks across discontinuities. PDH queries are disposed when no longer demanded, and failed query creation/reading uses bounded retry timing. A sensor query runs on at most one background worker; stale/old-generation results cannot become a new reading. WMI enumeration requests have a timeout, but shutdown does not wait indefinitely for an unresponsive provider.
+The UI keeps at most 60 recent snapshots and clears history across sampling generations. Graph drawing breaks across discontinuities. CPU, pagefile and disk counters use separate queries, so a counter that is missing on a computer cannot reset the others. PDH queries are disposed when no longer demanded, and failed query creation/reading uses bounded retry timing. A sensor query runs on at most one background worker; stale/old-generation results cannot become a new reading. WMI enumeration requests have a timeout, but shutdown does not wait indefinitely for an unresponsive provider.
 
 The taskbar locator uses one background accessibility worker, event-triggered invalidation and periodic native checks. Avoid moving UI Automation work onto the UI thread or creating unlimited replacement threads when a provider stalls. Invalid geometry must not be reused indefinitely.
 
@@ -140,9 +143,17 @@ Reject rollback, zero/too-short intervals and intervals longer than 2.5 seconds.
 
 Collect `\GPU Engine(*)\Utilization Percentage`. Group per-process instances by their `luid_...` physical-engine identity, sum each group's process contributions, select the largest engine value and clamp to 0–100. Require valid PDH status and two samples. The native counter-array allocation is bounded and always released. Unsupported drivers/counters remain unavailable. Collection runs when GPU is selected or the dashboard is visible.
 
-### Temperature
+### GPU temperature
 
-Query WMI namespaces `root\LibreHardwareMonitor` and `root\OpenHardwareMonitor` for temperature sensors. Display the highest valid reported value and its label. The application does not install or start those providers. Requests occur at most every 15 seconds while details are visible; cached results expire after 30 seconds. The reading's age uses query-start time so a slow response cannot appear newly measured.
+`KernelGpu` enumerates adapters with `D3DKMTEnumAdapters2`, skips software, indirect, display-only and compute-only ones, and requests `KMTQAITYPE_ADAPTERPERFDATA`. Temperature and power arrive in tenths. Drivers leave unsupported values at zero, so zero becomes `NaN`. Accept only temperatures above 0 and up to 150 °C.
+
+For an NVIDIA or AMD adapter that Windows has never reported, `GpuProbe` opens the driver's own library: `nvml.dll`, or `atiadlxx.dll` through the Overdrive interface that the card supports. Match results by PCI bus and device, never by list position. Do not poll these libraries when Windows already answers: that can keep a laptop GPU awake. The last fallback is the hardware monitor's `GPU Core` sensor, used only when one GPU of that vendor exists.
+
+Reads run every two seconds on at most one background worker and expire after six seconds. Reset the state with the other baselines. `Snapshot.GpuTemp` is the hottest adapter; `Snapshot.Gpus` holds all of them. Video memory in use comes from `\GPU Adapter Memory(*)\Dedicated Usage`, joined by adapter LUID, while details are visible.
+
+### Hottest sensor
+
+Query WMI namespaces `root\LibreHardwareMonitor` and `root\OpenHardwareMonitor` for temperature sensors. Drop limits and margins such as `Distance to TjMax`, which rise as the CPU cools, then display the highest value and its label. The application does not install or start those providers. Requests normally occur every 15 seconds while details are visible, and more often only when a provider supplies a missing GPU temperature; cached results expire after 30 seconds. The reading's age uses query-start time so a slow response cannot appear newly measured.
 
 ### Formatting
 

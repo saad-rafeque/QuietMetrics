@@ -20,9 +20,15 @@ The release script runs the built executable with both test switches. It writes 
 
 - Self-tests cover 2,000 seeded taskbar gap cases against an independent pixel occupancy model, embedded meters, fully occupied bars, negative coordinates, conditional stacking repair, fullscreen handling, freshness and 1,000 randomized grid layouts.
 - Sampling tests exercise live Windows counters, genuine zero readings, stale data, network adapter changes, reconnect notification bursts, counter rollback, sleep-length gaps, optional metric demand, unit formatting, settings persistence and recovery from invalid JSON.
-- UI tests render light and dark dashboards and the actual strip renderer at 100%, 125%, 150% and 200% DPI. They exercise settings previews, cancel, positioning controls, eleven independently selectable metrics, all eleven icons and the embedded application icon.
+- UI tests render light and dark dashboards and the actual strip renderer at 100%, 125%, 150% and 200% DPI. They exercise settings previews, cancel, positioning controls, twelve independently selectable metrics, all twelve icons and the embedded application icon.
 - An earlier eight-interval reference comparison of the CPU and RAM sampler against independent Windows PDH counters measured maximum differences of 0.453 and 0.00157 percentage points respectively. It did not compare all metrics. See the source package's verification/CounterComparison.cs to repeat the measurement.
 - In a 22-second local observation of the running release with the panels closed, total-machine CPU averaged 0.444%, working set was 60.6 MiB and private memory was 40.0 MiB. These depend on machine, shell activity and enabled metrics.
+
+## GPU temperature and audit fixes
+
+Six audit findings were reproduced by checks that failed on Windows Server 2022 before the fixes and pass after them: truncated strip values, strip text scaled twice for DPI, tooltips that could not appear, WPF panels without per-monitor scaling, a reset after bunched timer ticks, and a disk dropout when the dashboard opened. The checks stay in the UI test.
+
+Structure sizes were compared with the published NVIDIA and AMD headers and the documented Windows layout. **No GPU temperature has been read on real hardware yet**: the build machine has no GPU. NVIDIA, AMD and Intel cards all need a check against Task Manager on a real computer.
 
 ## Scope
 

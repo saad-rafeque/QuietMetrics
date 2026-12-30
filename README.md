@@ -1,6 +1,6 @@
 # QuietMetrics
 
-See CPU, RAM, GPU, swap, disk and network activity directly on the Windows taskbar. Stack upload over download, put CPU beside RAM, or arrange any of the eleven readings across up to four rows. Click the transparent strip for a dashboard with recent trends.
+See CPU, RAM, GPU load and temperature, swap, disk and network activity directly on the Windows taskbar. Stack upload over download, put CPU beside RAM, or arrange any of the twelve readings across up to four rows. Click the transparent strip for a dashboard with recent trends.
 
 [Download the Windows portable ZIP](https://github.com/saad-rafeque/QuietMetrics/releases/latest/download/QuietMetrics-portable.zip) · [Release notes](https://github.com/saad-rafeque/QuietMetrics/releases) · [Contributing](https://github.com/saad-rafeque/QuietMetrics/blob/main/CONTRIBUTING.md)
 
@@ -35,7 +35,7 @@ The executable is unsigned. A downloaded copy can trigger Windows reputation che
 
 **Layout** provides a drag-and-drop grid, arrow controls, one to four rows, horizontal and vertical spacing, left/center/right alignment, and horizontal/vertical offsets. Dropping a reading onto an occupied cell swaps their positions. The **Stacked pairs** preset puts CPU over RAM beside upload over download. The **Single row** preset restores a horizontal strip. More rows reduce the rendered text and icon size as needed to fit the taskbar's height. Empty columns can be used as spacers, but consume available taskbar width.
 
-**Metrics** has independent switches for all eleven taskbar readings:
+**Metrics** has independent switches for all twelve taskbar readings:
 
 | Reading | Short label | Meaning |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ The executable is unsigned. A downloaded copy can trigger Windows reputation che
 | RAM usage | RAM | Physical memory used as a percentage of physical memory available to Windows |
 | Swap (Windows pagefile) | SWP | Windows paging-file usage percentage |
 | GPU utilization | GPU | Busiest physical GPU engine across available adapters |
+| GPU temperature | TEMP | Hottest GPU temperature that a display driver reports, in °C |
 | Disk activity | DSK | Aggregate physical-disk activity derived from idle time |
 | Disk read speed | R | Aggregate physical-disk bytes read per second |
 | Disk write speed | W | Aggregate physical-disk bytes written per second |
@@ -51,7 +52,13 @@ The executable is unsigned. A downloaded copy can trigger Windows reputation che
 | Network upload | UP | Bytes or bits sent per second on the selected route's interface |
 | Network download | DN | Bytes or bits received per second on that interface |
 
-The dashboard also shows optional temperature information from an already-running LibreHardwareMonitor or OpenHardwareMonitor WMI provider. QuietMetrics does not install a sensor driver. Without a compatible provider, temperature is unavailable.
+### GPU temperature
+
+NVIDIA, AMD and Intel GPUs are read through Windows, the same source as Task Manager's GPU temperature. If Windows has no reading for an NVIDIA or AMD card, QuietMetrics asks the library installed with that card's display driver. No administrator rights, extra software or sensor driver are needed. Many integrated GPUs report no temperature; those show **N/A** rather than an estimate. An already-running LibreHardwareMonitor or OpenHardwareMonitor can fill that gap when the computer has one GPU of that vendor.
+
+With several GPUs, the taskbar shows the hottest. The dashboard adds video memory, and fan speed and power where the driver reports them. Hover the row to see every GPU and where its temperature came from.
+
+The dashboard's **Hottest sensor** row covers the whole computer and needs one of those two hardware monitors running. It ignores limits and thermal margins that they publish as temperatures.
 
 **Behavior** controls fullscreen hiding, optional startup with Windows, network units, the storage drive and screens. An empty screen selection follows the primary screen. Each chosen screen needs a Windows taskbar. If none of the saved screens is present, QuietMetrics falls back to the primary screen. With no metrics selected, the tray icon remains available.
 
@@ -74,6 +81,7 @@ Compare the same metric, device, units and sampling interval. Two applications r
 - **Swap:** the Windows paging file is not total committed memory, the commit limit, or the complete virtual address space.
 - **Disk:** activity and speed aggregate physical disks. Task Manager's selected-disk page describes one device, so it need not match an aggregate.
 - **GPU:** the displayed value is the busiest engine, not a sum of all engines. It depends on Windows GPU performance-counter and driver support.
+- **GPU temperature:** Task Manager shows the selected GPU; QuietMetrics shows the hottest one. A tool that shows the hot spot reads higher than the main GPU temperature.
 - **CPU:** QuietMetrics measures CPU busy time. CPU utility metrics, different averaging windows and different Task Manager views can produce different values. The [developer guide](docs/DEVELOPMENT.md#metric-definitions) records the calculation.
 
 Unknown, unsupported or failed readings are shown as unavailable rather than fabricated. A permanently unavailable GPU or pagefile counter is not proof that the rest of the app has stopped.

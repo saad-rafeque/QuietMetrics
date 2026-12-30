@@ -12,7 +12,7 @@ Open **Settings** from the tray/strip context menu or dashboard. Changes preview
 | Icon size | 14–28 px; default 18 | Preferred size before DPI and height fitting |
 | Space between metrics | 0–48 px; default 14 | Column gap; same setting as Layout's horizontal spacing |
 | Move left / right | −2000 to +2000 px; default 0 | Offset from alignment, clamped inside available space |
-| Show short labels | Default off | Adds CPU, RAM, SWP, GPU, DSK, R, W, USED, FREE, UP or DN beside its icon |
+| Show short labels | Default off | Adds CPU, RAM, SWP, GPU, TEMP, DSK, R, W, USED, FREE, UP or DN beside its icon |
 
 Text, icon and spacing dimensions scale with taskbar DPI. Position offsets are screen pixels. Preferred font/icon sizes remain saved when the renderer temporarily reduces their size to fit a short taskbar.
 
@@ -37,21 +37,21 @@ Dropping onto an occupied cell swaps positions. Each metric retains a saved posi
 | Move left / right | −2000 to +2000 px; default 0 |
 | Move up / down | −200 to +200 px; default 0 |
 
-**Stacked pairs** resets positions to CPU/RAM in column 1, upload/download in column 2, swap/GPU in column 3, disk activity/read in column 4, write/storage used in column 5, and storage free in column 6. Only enabled metrics appear. **Single row** uses the same order across one row. Presets do not change metric selection.
+**Stacked pairs** resets positions to CPU/RAM in column 1, upload/download in column 2, GPU usage/temperature in column 3, swap/disk activity in column 4, disk read/write in column 5, and storage used/free in column 6. Only enabled metrics appear. **Single row** uses the same order across one row. Presets do not change metric selection.
 
 Each column uses the width required by its widest enabled metric. Empty columns before the last enabled metric consume spacer width. Layouts wider than the free area show whole columns that fit plus an overflow indicator; a very narrow safe area hides the strip.
 
 ## Metrics
 
-Default selection: CPU, RAM, upload and download. The eleven identifiers are:
+Default selection: CPU, RAM, upload and download. The twelve identifiers are:
 
 ```text
-cpu ram page gpu disk read write used free up down
+cpu ram page gpu gputemp disk read write used free up down
 ```
 
-The `Metrics` array and checkbox order do not determine positions; `Placements` does. Temperature is dashboard-only because it may be absent and includes a sensor name rather than a short fixed-width number.
+The `Metrics` array and checkbox order do not determine positions; `Placements` does. The whole-computer "Hottest sensor" is dashboard-only because it needs a separate hardware monitor and includes a sensor name.
 
-Disk, pagefile, storage and GPU collection runs when those values are selected or needed by the visible dashboard. Temperature polling is requested only while the dashboard is visible and not minimized. CPU, RAM and network remain part of normal sampling even if their tiles are disabled.
+Disk, pagefile, storage and GPU collection runs when those values are selected or needed by the visible dashboard. GPU temperature is read every two seconds while it is selected or the dashboard is visible. Hardware-monitor sensors are queried while the dashboard is visible, or when a selected GPU temperature is missing from the display driver. CPU, RAM and network remain part of normal sampling even if their tiles are disabled.
 
 ## Behavior
 
@@ -114,20 +114,21 @@ Example starting configuration:
     { "Id": "ram", "Row": 1, "Column": 0 },
     { "Id": "up", "Row": 0, "Column": 1 },
     { "Id": "down", "Row": 1, "Column": 1 },
-    { "Id": "page", "Row": 0, "Column": 2 },
-    { "Id": "gpu", "Row": 1, "Column": 2 },
-    { "Id": "disk", "Row": 0, "Column": 3 },
-    { "Id": "read", "Row": 1, "Column": 3 },
-    { "Id": "write", "Row": 0, "Column": 4 },
-    { "Id": "used", "Row": 1, "Column": 4 },
-    { "Id": "free", "Row": 0, "Column": 5 }
+    { "Id": "gpu", "Row": 0, "Column": 2 },
+    { "Id": "gputemp", "Row": 1, "Column": 2 },
+    { "Id": "page", "Row": 0, "Column": 3 },
+    { "Id": "disk", "Row": 1, "Column": 3 },
+    { "Id": "read", "Row": 0, "Column": 4 },
+    { "Id": "write", "Row": 1, "Column": 4 },
+    { "Id": "used", "Row": 0, "Column": 5 },
+    { "Id": "free", "Row": 1, "Column": 5 }
   ]
 }
 ```
 
 ## Reset, migration and removal
 
-New fields use constructor defaults when older JSON omits them. Normalization adds missing metric placements and repairs invalid positions. There is no database or migration service.
+New fields use constructor defaults when older JSON omits them. Normalization adds missing metric placements and repairs invalid positions. A reading added by an update goes next to the visible ones and never moves them. There is no database or migration service.
 
 To reset, exit and rename `settings.json` to a backup name, then launch again. Resetting JSON does **not** remove the Windows startup entry. Use the startup toggle for that.
 
