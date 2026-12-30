@@ -50,9 +50,9 @@ internal sealed class TaskbarLocator : IDisposable {
             bool changed=expected==null||!expected.SameGeometry(observed);
             if(changed){lock(gate){if(disposed||paused)return StripState.Blocked;scene=observed;refreshRequested=true;InvalidateLocked();}ChangeTimer(0);}
             var bar=observed.Bars.FirstOrDefault(x=>x.Handle==space.Handle);
-            if(bar==null||!bar.Bounds.Contains(target))return StripState.Blocked;
+            if(bar==null||!bar.Bounds.Contains(target)){Config.Log(new Exception("TRACE nobar "+observed.Bars.Count));return StripState.Blocked;}
             int padding=(int)Math.Ceiling(8*bar.Scale);var expanded=target;expanded.Inflate(padding,padding);
-            if(bar.Obstacles.Any(x=>CollisionGeometry.Intersects(expanded,x)))return StripState.Blocked;
+            if(bar.Obstacles.Any(x=>CollisionGeometry.Intersects(expanded,x))){Config.Log(new Exception("TRACE obstacle "+string.Join(";",bar.Children.Select(x=>x.Class+x.Bounds))+" all "+string.Join(";",bar.Obstacles)));return StripState.Blocked;}
             raise=CollisionGeometry.IsAbove(space.Handle,strip,observed.TopLevelWindows);
             if(changed||!space.IsFresh||bar.Bounds!=space.Bounds)return StripState.Checking;
             return space.Gaps.Any(x=>x.Contains(target))?StripState.Clear:StripState.Blocked;
