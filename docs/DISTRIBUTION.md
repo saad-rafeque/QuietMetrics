@@ -63,6 +63,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\package.ps1 -UseCurrentBui
 
 Set the release version in `src/AssemblyInfo.cs` and `app.manifest`. Tag the tested commit and attach both ZIPs and the generated `SHA256SUMS.txt` to its GitHub release.
 
+For a beta, use a version such as `1.2.0-beta.1`, add `.github/release-notes/v1.2.0-beta.1.md` and push the tag `v1.2.0-beta.1`. The `Publish beta` workflow builds, tests and publishes a pre-release. It never replaces the stable download link.
+
 ## Verify a received copy
 
 Extract to a writable folder, then compute the executable's hash:

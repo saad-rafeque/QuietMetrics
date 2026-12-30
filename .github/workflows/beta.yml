@@ -1,0 +1,32 @@
+name: Publish beta
+on:
+  push:
+    tags: ['v*-beta.*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build, test and package
+        shell: powershell
+        run: |
+          .\package.ps1
+          $version = (Get-Item .\dist\QuietMetrics.exe).VersionInfo.ProductVersion
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $version." }
+      - name: Publish the pre-release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release create $tag QuietMetrics-portable.zip QuietMetrics-source.zip SHA256SUMS.txt --verify-tag --prerelease --title "QuietMetrics $($tag.Substring(1))" --notes-file ".github\release-notes\$tag.md"
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing failed.' }

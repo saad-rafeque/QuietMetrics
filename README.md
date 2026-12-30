@@ -54,6 +54,8 @@ The executable is unsigned. A downloaded copy can trigger Windows reputation che
 
 ### GPU temperature
 
+**Beta:** not yet confirmed on real graphics cards. Compare it with Task Manager and report any difference.
+
 NVIDIA, AMD and Intel GPUs are read through Windows, the same source as Task Manager's GPU temperature. If Windows has no reading for an NVIDIA or AMD card, QuietMetrics asks the library installed with that card's display driver. No administrator rights, extra software or sensor driver are needed. Many integrated GPUs report no temperature; those show **N/A** rather than an estimate. An already-running LibreHardwareMonitor or OpenHardwareMonitor can fill that gap when the computer has one GPU of that vendor.
 
 With several GPUs, the taskbar shows the hottest, and the dashboard numbers them by PCI slot so identical cards can be told apart. The dashboard adds video memory, and fan speed and power where the driver reports them. Hover the row to see every GPU and where its temperature came from.
