@@ -1,0 +1,57 @@
+name: Publish release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build, test and package
+        shell: powershell
+        run: |
+          .\package.ps1
+          $version = (Get-Item .\dist\QuietMetrics.exe).VersionInfo.ProductVersion
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $version." }
+      - name: Publish
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $kind = if ($tag -like '*-beta.*') { '--prerelease' } else { '--latest' }
+          gh release create $tag QuietMetrics-portable.zip QuietMetrics-source.zip SHA256SUMS.txt --verify-tag $kind --title "QuietMetrics $($tag.Substring(1))" --notes-file ".github\release-notes\$tag.md"
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing failed.' }
+
+  # An older build must find, verify and install what was just published.
+  update:
+    needs: publish
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Update an older build from the published release
+        shell: powershell
+        run: |
+          $path = 'src\AssemblyInfo.cs'
+          $text = [IO.File]::ReadAllText($path) -replace 'InformationalVersion\("[^"]+"\)', 'InformationalVersion("0.0.1-beta.1")'
+          [IO.File]::WriteAllText($path, $text)
+          .\build.ps1
+          $exe = (Resolve-Path .\dist\QuietMetrics.exe).Path
+          if ((Get-Item $exe).VersionInfo.ProductVersion -ne '0.0.1-beta.1') { throw 'The older build has the wrong version.' }
+          $run = Start-Process -FilePath $exe -ArgumentList '--update' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { Get-Content "$env:LOCALAPPDATA\QuietMetrics\errors.log" -ErrorAction SilentlyContinue; throw "Update exited with $($run.ExitCode)." }
+          $now = (Get-Item $exe).VersionInfo.ProductVersion
+          if ("v$now" -ne $env:GITHUB_REF_NAME) { throw "Updated to $now instead of $env:GITHUB_REF_NAME." }
+          Write-Output "PASS: 0.0.1-beta.1 updated itself to $now"

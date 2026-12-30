@@ -16,13 +16,17 @@ internal static class Program {
         if(args.Contains("--ui-test"))return UiChecks.Run();
         if(args.Contains("--exit")){try{using(var quit=EventWaitHandle.OpenExisting(@"Local\QuietMetrics-Quit-"+Environment.UserName))quit.Set();}catch(WaitHandleCannotBeOpenedException){}return 0;}
         if(args.Contains("--diagnose"))return Checks.Diagnose();
+        if(args.Contains("--update"))return Updater.Run();
+        int marker=Array.IndexOf(args,"--after-update"),previous;bool updated=marker>=0;
+        // The replaced copy still owns the single-instance lock until it has closed.
+        if(updated&&marker+1<args.Length&&int.TryParse(args[marker+1],out previous)){try{using(var process=Process.GetProcessById(previous))process.WaitForExit(15000);}catch(ArgumentException){}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}}
         bool owner;
         using(var mutex=new Mutex(true,@"Local\QuietMetrics-"+Environment.UserName,out owner)) {
             if(!owner){try{using(var wake=EventWaitHandle.OpenExisting(@"Local\QuietMetrics-Wake-"+Environment.UserName))wake.Set();}catch(WaitHandleCannotBeOpenedException){}return 0;}
             try {Native.SetProcessDpiAwarenessContext(new IntPtr(-4));}catch(EntryPointNotFoundException){}
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             Application.ThreadException+=delegate(object sender,ThreadExceptionEventArgs e){Config.Log(e.Exception);};
-            try{var app=new System.Windows.Application{ShutdownMode=System.Windows.ShutdownMode.OnExplicitShutdown};app.DispatcherUnhandledException+=delegate(object sender,System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e){Config.Log(e.Exception);e.Handled=true;};using(var context=new MonitorContext(args.Contains("--background"))){context.ThreadExit+=delegate{app.Shutdown();};app.Run();}}
+            try{var app=new System.Windows.Application{ShutdownMode=System.Windows.ShutdownMode.OnExplicitShutdown};app.DispatcherUnhandledException+=delegate(object sender,System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e){Config.Log(e.Exception);e.Handled=true;};using(var context=new MonitorContext(args.Contains("--background"),false,updated)){context.ThreadExit+=delegate{app.Shutdown();};app.Run();}}
             catch(Exception ex){Config.Log(ex);MessageBox.Show("QuietMetrics could not start.\n\n"+ex.Message,"QuietMetrics",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
         }
         return 0;
@@ -47,18 +51,20 @@ internal sealed class MonitorContext : ApplicationContext {
     int refreshDesktop;
     int uiTicks;
     readonly bool testing;
-    public MonitorContext(bool background,bool testing=false) {
+    ReleaseInfo availableUpdate;long nextUpdateCheck=Native.Now+60000;int updateBusy;
+    public MonitorContext(bool background,bool testing=false,bool updated=false) {
         this.testing=testing;
         this.background=background;Theme.Read();Preferences=Config.Load();Preferences.StartWithWindows=Config.StartupEnabled();
         var handle=dispatcher.Handle;
         tray=new NotifyIcon{Icon=AppIcon,Text="QuietMetrics · click for live stats",ContextMenuStrip=MakeMenu(),Visible=!testing};
         tray.MouseClick+=delegate(object s,MouseEventArgs e){if(e.Button==MouseButtons.Left)ShowDashboard(null);};
+        tray.BalloonTipClicked+=delegate{if(availableUpdate!=null)InstallUpdate();};
         wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\QuietMetrics-Wake-"+Environment.UserName);
         quit=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\QuietMetrics-Quit-"+Environment.UserName);
         sampler=new Sampler(Preferences);if(!testing)sampler.Start();locator=new TaskbarLocator(!testing);
         if(!testing){SystemEvents.PowerModeChanged+=PowerChanged;SystemEvents.SessionSwitch+=SessionChanged;SystemEvents.DisplaySettingsChanged+=DisplayChanged;NetworkChange.NetworkAddressChanged+=NetworkChanged;}
         uiTimer.Interval=250;uiTimer.Tick+=UpdateUi;if(!testing)uiTimer.Start();
-        if(!testing)dispatcher.BeginInvoke((Action)delegate { if(!background)ShowDashboard(null); first=false; });
+        if(!testing)dispatcher.BeginInvoke((Action)delegate { if(!background)ShowDashboard(null); first=false; if(updated)Notify("QuietMetrics "+Updater.Current+" is installed.");Updater.RemovePrevious(Application.ExecutablePath); });
     }
     void PowerChanged(object sender,PowerModeChangedEventArgs e){if(closing||e.Mode==PowerModes.StatusChange)return;suspended=e.Mode==PowerModes.Suspend;ApplyPause();}
     void SessionChanged(object sender,SessionSwitchEventArgs e){if(closing)return;if(e.Reason==SessionSwitchReason.SessionLock||e.Reason==SessionSwitchReason.RemoteDisconnect||e.Reason==SessionSwitchReason.ConsoleDisconnect)locked=true;else if(e.Reason==SessionSwitchReason.SessionUnlock||e.Reason==SessionSwitchReason.RemoteConnect||e.Reason==SessionSwitchReason.ConsoleConnect)locked=false;else return;ApplyPause();}
@@ -70,7 +76,7 @@ internal sealed class MonitorContext : ApplicationContext {
         if(quit.WaitOne(0)){ExitThread();return;}
         if(Interlocked.Exchange(ref refreshDesktop,0)!=0){History.Clear();locator.RequestRefresh();if(dashboard!=null&&dashboard.Visible)dashboard.PlaceNear(null);}
         if(suspended||locked){foreach(var bar in bars)bar.Hide();uiTimer.Interval=1000;return;}
-        uiTimer.Interval=250;
+        uiTimer.Interval=250;if(Preferences.CheckForUpdates&&Native.Now>=nextUpdateCheck)CheckForUpdate(false);
         locator.AllowFullscreen=!Preferences.HideFullscreen;
         if(first){first=false;if(!background)ShowDashboard(null);}
         if(wake.WaitOne(0))ShowDashboard(null);
@@ -87,7 +93,28 @@ internal sealed class MonitorContext : ApplicationContext {
         if(newSample||!fresh){string title="QuietMetrics · CPU "+Catalog.Value("cpu",Latest,Preferences)+" · RAM "+Catalog.Value("ram",Latest,Preferences);if(tray.Text!=title)tray.Text=title;}
     }
     internal ContextMenuStrip MakeMenu(){
-        var menu=new ContextMenuStrip();menu.Items.Add("Open dashboard",null,delegate{ShowDashboard(null);});menu.Items.Add("Settings…",null,delegate{ShowSettings();});menu.Items.Add("Task Manager",null,delegate{OpenTaskManager();});menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Exit QuietMetrics",null,delegate{ExitThread();});return menu;
+        var menu=new ContextMenuStrip();menu.Items.Add("Open dashboard",null,delegate{ShowDashboard(null);});menu.Items.Add("Settings…",null,delegate{ShowSettings();});menu.Items.Add("Task Manager",null,delegate{OpenTaskManager();});var update=menu.Items.Add("Check for updates",null,delegate{if(availableUpdate!=null)InstallUpdate();else CheckForUpdate(true);});menu.Opening+=delegate{update.Text=availableUpdate==null?"Check for updates":"Install update "+availableUpdate.Version+"…";};menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Exit QuietMetrics",null,delegate{ExitThread();});return menu;
+    }
+    void Notify(string text){if(!closing&&!testing)tray.ShowBalloonTip(10000,"QuietMetrics",text,ToolTipIcon.Info);}
+    // Network and disk work stays off the UI thread; results come back to it.
+    void UpdateWork(Func<Action> work,Action<Exception> failed){
+        if(testing||Interlocked.CompareExchange(ref updateBusy,1,0)!=0)return;
+        ThreadPool.QueueUserWorkItem(delegate{
+            Action finish;try{finish=work();}catch(Exception ex){Config.Log(ex);finish=()=>failed(ex);}
+            try{dispatcher.BeginInvoke((Action)delegate{Interlocked.Exchange(ref updateBusy,0);if(!closing)finish();});}catch(InvalidOperationException){}
+        });
+    }
+    void CheckForUpdate(bool asked){
+        nextUpdateCheck=Native.Now+24*3600000L;
+        UpdateWork(()=>{var found=Updater.Check();return()=>{availableUpdate=found;if(found!=null)Notify("Version "+found.Version+" is available. Click here to install it.");else if(asked)Notify("QuietMetrics "+Updater.Current+" is up to date.");};},
+            ex=>{nextUpdateCheck=Native.Now+3600000L;if(asked)Notify("Could not check for updates: "+ex.Message);});
+    }
+    void InstallUpdate(){
+        var release=availableUpdate;if(release==null)return;
+        if(MessageBox.Show("Install QuietMetrics "+release.Version+"?\n\nIt will be downloaded from GitHub and checked. QuietMetrics then restarts. Your settings are kept.","QuietMetrics update",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+        string executable=Application.ExecutablePath;
+        UpdateWork(()=>{Updater.Install(release,executable);return()=>{availableUpdate=null;int id;using(var current=Process.GetCurrentProcess())id=current.Id;Process.Start(new ProcessStartInfo(executable,"--background --after-update "+id){UseShellExecute=false}).Dispose();ExitThread();};},
+            ex=>{if(MessageBox.Show("The update was not installed. Your current version still works.\n\n"+ex.Message+"\n\nOpen the download page instead?","QuietMetrics update",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)using(Process.Start(Updater.ReleasesPage)){}});
     }
     internal void RefreshTaskbars(){locator.RequestRefresh();}
     internal bool CanPlaceStrip(TaskbarSpace space,Rectangle target,IntPtr strip,out bool raise){return locator.CanPlace(space,target,strip,out raise);}

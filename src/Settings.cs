@@ -13,6 +13,7 @@ public sealed class Preferences {
     public string Drive {get;set;}
     public bool HideFullscreen {get;set;}
     public bool StartWithWindows {get;set;}
+    public bool CheckForUpdates {get;set;}
     public int Offset {get;set;}
     public int FontSize {get;set;}
     public int Spacing {get;set;}
@@ -24,7 +25,7 @@ public sealed class Preferences {
     public string Alignment {get;set;}
     public List<MetricPlacement> Placements {get;set;}
     public Preferences Copy(){return new JavaScriptSerializer().Deserialize<Preferences>(new JavaScriptSerializer().Serialize(this));}
-    public Preferences() { Metrics=new List<string>{"cpu","ram","up","down"}; Screens=new List<string>(); NetworkUnits="bytes"; Drive=Path.GetPathRoot(Environment.SystemDirectory); HideFullscreen=true; FontSize=9; Spacing=14; IconSize=18;LayoutRows=2;RowSpacing=2;Alignment="right";Placements=MetricLayout.Preset(true); }
+    public Preferences() { Metrics=new List<string>{"cpu","ram","up","down"}; Screens=new List<string>(); NetworkUnits="bytes"; Drive=Path.GetPathRoot(Environment.SystemDirectory); HideFullscreen=true; CheckForUpdates=true; FontSize=9; Spacing=14; IconSize=18;LayoutRows=2;RowSpacing=2;Alignment="right";Placements=MetricLayout.Preset(true); }
     public void Normalize() {
         if(Metrics==null) Metrics=new List<string>(); Metrics=Metrics.Where(x=>Catalog.Items.Any(m=>m.Id==x)).Distinct().ToList();
         if(Screens==null) Screens=new List<string>(); Screens=Screens.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().ToList();

@@ -103,6 +103,7 @@ The script produces `dist\QuietMetrics.exe`, including the application icon. The
 | no argument | Start and open the dashboard; a second instance opens the existing dashboard |
 | `--background` | Start with the dashboard closed, as used by Windows startup |
 | `--exit` | Request a clean exit of the current user's running instance |
+| `--update` | Install a newer release without opening the app; exits 0 when installed, 2 when already current, 1 on failure |
 | `--self-test` | Run calculation, configuration, layout, collision and sampler recovery checks |
 | `--ui-test` | Render/check panels, icon geometry, layout and preview/cancel behavior with synthetic readings |
 | `--diagnose` | Collect a short local diagnostic snapshot including taskbar geometry |
@@ -113,9 +114,13 @@ These are separate modes; pass only one mode flag at a time. Tests and diagnosti
 
 Settings are stored per user in `%LOCALAPPDATA%\QuietMetrics\settings.json`, and errors in `errors.log` in that folder. “Portable” means there is no installer; settings are not kept beside the executable. Optional startup uses the current user's `QuietMetrics` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
-There is no telemetry, account, update service, packet capture or external monitoring service. Route selection asks Windows for a route; it does not send a probe to the destination. Diagnostics are local and may identify your adapter, screens, paths and system configuration, so inspect them before sharing. Source and release packages should exclude your saved settings, logs and machine-specific diagnostic captures.
+There is no telemetry, account, packet capture or external monitoring service. The update check described below is the only thing the app requests from the internet. Route selection asks Windows for a route; it does not send a probe to the destination. Diagnostics are local and may identify your adapter, screens, paths and system configuration, so inspect them before sharing. Source and release packages should exclude your saved settings, logs and machine-specific diagnostic captures.
 
-To update, exit QuietMetrics before replacing the executable. Keep the folder path stable if startup is enabled. If you move the folder, disable and re-enable startup after launching from the new path. To remove the app, disable startup, exit, delete its extracted folder and optionally delete `%LOCALAPPDATA%\QuietMetrics`.
+### Updates
+
+About once a day, QuietMetrics asks GitHub whether a newer release exists and shows a notification. Click it, or choose **Install update** in the tray menu, to install. The app downloads the release over HTTPS, compares it with the published SHA-256 checksum, replaces its own executable and restarts. Nothing installs without your click. Turn the check off in **Settings → Behavior**. A beta copy is also offered later betas; a stable copy is not.
+
+To update by hand, exit QuietMetrics before replacing the executable. Keep the folder path stable if startup is enabled. If you move the folder, disable and re-enable startup after launching from the new path. To remove the app, disable startup, exit, delete its extracted folder and optionally delete `%LOCALAPPDATA%\QuietMetrics`.
 
 ## Assets and licensing
 

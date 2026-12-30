@@ -11,7 +11,7 @@ internal static class Checks {
     public static int Run(){
         var results=new List<string>();
         try {
-            results.AddRange(CollisionChecks.Run());results.AddRange(LayoutChecks.Run());results.AddRange(GpuChecks.Run());
+            results.AddRange(CollisionChecks.Run());results.AddRange(LayoutChecks.Run());results.AddRange(GpuChecks.Run());results.AddRange(UpdateChecks.Run());
             Require(Catalog.Percent(double.NaN)=="—","Missing readings must not look like zero");
             Require(Catalog.Rate(125000,true)=="1 Mbps","Bits/bytes conversion");
             Require(Catalog.Rate(125000,false)=="125 KB/s","Decimal byte units");results.Add("PASS: units and unavailable values");

@@ -57,6 +57,7 @@ Disk, pagefile, storage and GPU collection runs when those values are selected o
 
 - **Hide in fullscreen:** on by default. Hides the strip for a foreground window covering the monitor. Disabling it does not disable protection against other overlays and taskbar controls.
 - **Start with Windows:** off for a fresh installation. Saving creates a current-user Run entry with the full executable path and `--background`. No service or scheduled task is installed.
+- **Check for updates:** on by default. Asks GitHub about once a day and shows a notification. Installing needs a click. The tray menu can check at any time.
 - **Network units:** default `KB/s · MB/s` (bytes); the alternative uses `Kbps · Mbps` (bits). Disk speeds remain bytes/s.
 - **Storage drive:** defaults to the Windows system drive. Select a local fixed drive. This affects storage used/free, not the aggregate physical-disk counters.
 - **Screens:** no selection follows the primary screen. If none of the saved screens is available, the primary screen is used. A selected screen needs its own Windows taskbar to host readings.
@@ -77,6 +78,7 @@ Exit the app before manually editing this file. Back it up first. An unreadable/
 | `Screens` | String array | Windows device names, e.g. `\\.\DISPLAY1` |
 | `NetworkUnits` | String | `bytes` or `bits`; invalid values become `bytes` |
 | `Drive` | String | Chosen drive root, e.g. `C:\` |
+| `CheckForUpdates` | Boolean | Daily update check |
 | `HideFullscreen` | Boolean | Fullscreen hiding |
 | `StartWithWindows` | Boolean | Saved preference; actual Run entry is authoritative on launch |
 | `Offset` | Integer | Horizontal offset |
@@ -100,6 +102,7 @@ Example starting configuration:
   "Drive": "C:\\",
   "HideFullscreen": true,
   "StartWithWindows": false,
+  "CheckForUpdates": true,
   "Offset": 0,
   "FontSize": 9,
   "Spacing": 14,
