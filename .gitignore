@@ -1,6 +1,7 @@
 /dist/
 /verification/*
 !/verification/*.cs
+!/verification/*.c
 /QuietMetrics-*.zip
 /BUILD.txt
 /SHA256SUMS.txt

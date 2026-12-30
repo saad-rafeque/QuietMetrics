@@ -36,7 +36,7 @@ $source = $shared + @(Entry 'build.ps1'; Entry 'package.ps1'; Entry 'app.manifes
 foreach ($folder in @('src', 'assets')) {
     $source += @(Get-ChildItem -LiteralPath (Join-Path $projectRoot $folder) -File -Recurse | ForEach-Object { Entry ($_.FullName.Substring($projectRoot.Length + 1)) })
 }
-$source += @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'verification') -File -Filter '*.cs' | ForEach-Object { Entry ('verification\' + $_.Name) })
+$source += @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'verification') -File | Where-Object { $_.Extension -in '.cs', '.c' } | ForEach-Object { Entry ('verification\' + $_.Name) })
 New-ReleaseArchive (Join-Path $projectRoot 'QuietMetrics-portable.zip') $portable
 New-ReleaseArchive (Join-Path $projectRoot 'QuietMetrics-source.zip') $source
 $archiveHashes = Get-FileHash -LiteralPath (Join-Path $projectRoot 'QuietMetrics-portable.zip'), (Join-Path $projectRoot 'QuietMetrics-source.zip') -Algorithm SHA256

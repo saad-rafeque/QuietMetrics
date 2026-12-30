@@ -28,7 +28,7 @@ The release script runs the built executable with both test switches. It writes 
 
 Six audit findings were reproduced by checks that failed on Windows Server 2022 before the fixes and pass after them: truncated strip values, strip text scaled twice for DPI, tooltips that could not appear, WPF panels without per-monitor scaling, a reset after bunched timer ticks, and a disk dropout when the dashboard opened. The checks stay in the UI test.
 
-Structure sizes were compared with the published NVIDIA and AMD headers and the documented Windows layout. **No GPU temperature has been read on real hardware yet**: the build machine has no GPU. NVIDIA, AMD and Intel cards all need a check against Task Manager on a real computer.
+Structure sizes were compared with the published NVIDIA and AMD headers and the documented Windows layout. CI also runs the NVIDIA and AMD library calls against stand-in drivers (`verification/FakeDrivers.c`), which covers calling conventions, layouts, PCI matching and the three AMD Overdrive generations, but not a real driver. **No GPU temperature has been read on real hardware yet**: the build machine has no GPU. NVIDIA, AMD and Intel cards all need a check against Task Manager on a real computer.
 
 ## Scope
 
