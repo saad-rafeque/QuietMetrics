@@ -51,14 +51,14 @@ cpu ram cputemp page gpu gputemp disk read write used free up down
 
 The `Metrics` array and checkbox order do not determine positions; `Placements` does. The whole-computer "Hottest sensor" is dashboard-only because it needs a separate hardware monitor and includes a sensor name.
 
-Disk, pagefile, storage and GPU collection runs when those values are selected or needed by the visible dashboard. GPU temperature is read every two seconds while it is selected or the dashboard is visible. CPU temperature comes from the [optional service](../README.md#cpu-temperature). Hardware-monitor sensors are queried while the dashboard is visible, or when a selected CPU or GPU temperature has no other source. CPU, RAM and network remain part of normal sampling even if their tiles are disabled.
+Disk, pagefile, storage and GPU collection runs when those values are selected or needed by the visible dashboard. GPU temperature is read every two seconds while it is selected or the dashboard is visible. CPU temperature comes from the [optional service](WINDOWS.md#cpu-temperature). Hardware-monitor sensors are queried while the dashboard is visible, or when a selected CPU or GPU temperature has no other source. CPU, RAM and network remain part of normal sampling even if their tiles are disabled.
 
 ## Behavior
 
 - **Hide in fullscreen:** on by default. Hides the strip for a foreground window covering the monitor. Disabling it does not disable protection against other overlays and taskbar controls.
-- **Start with Windows:** off for a fresh installation. Saving creates a current-user Run entry with the full executable path and `--background`. No service or scheduled task is installed.
+- **Start with Windows:** off for a fresh installation. Saving creates a current-user Run entry with the full executable path and `--background`. This setting installs no service or scheduled task.
 - **Check for updates:** on by default. Asks GitHub shortly after start and then every six hours. A new version shows a small notice above the notification area that stays until you answer; **Later** brings it back in three days or at the next start. The dashboard keeps an **Update** button. Nothing installs without a click. The tray menu can check at any time.
-- **CPU temperature:** turns the [optional driver and service](../README.md#cpu-temperature) on or off. Not part of the saved settings.
+- **CPU temperature:** turns the [optional driver and service](WINDOWS.md#cpu-temperature) on or off. Not part of the saved settings.
 - **Network units:** default `KB/s · MB/s` (bytes); the alternative uses `Kbps · Mbps` (bits). Disk speeds remain bytes/s.
 - **Storage drive:** defaults to the Windows system drive. Select a local fixed drive. This affects storage used/free, not the aggregate physical-disk counters.
 - **Screens:** no selection follows the primary screen. If none of the saved screens is available, the primary screen is used. A selected screen needs its own Windows taskbar to host readings.
@@ -137,4 +137,4 @@ New fields use constructor defaults when older JSON omits them. Normalization ad
 
 To reset, exit and rename `settings.json` to a backup name, then launch again. Resetting JSON does **not** remove the Windows startup entry. Use the startup toggle for that.
 
-To move the executable, disable startup, exit, move the folder, launch from its new location and re-enable startup. To remove it, disable startup, exit, delete the application folder and optionally delete `%LOCALAPPDATA%\QuietMetrics`.
+To move the executable, disable startup, exit, move the folder, launch from its new location and re-enable startup. To remove it, follow [Remove QuietMetrics](WINDOWS.md#remove-quietmetrics).

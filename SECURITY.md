@@ -2,14 +2,17 @@
 
 ## Report a vulnerability
 
-Use [GitHub private vulnerability reporting](https://github.com/saad-rafeque/QuietMetrics/security/advisories/new). Include the affected release or commit, Windows version, observed impact and the minimum information needed to investigate. Remove credentials, account names and unrelated diagnostics from attachments.
+Use [GitHub private vulnerability reporting](https://github.com/saad-rafeque/QuietMetrics/security/advisories/new). Do not open a public issue. Include the affected release or commit, the operating system and its version, the observed impact and the minimum information needed to investigate. Remove credentials, account names and unrelated diagnostics from attachments.
 
 ## Runtime permissions and local data
 
-QuietMetrics runs under the signed-in user's Windows account. It reads operating-system counters and taskbar geometry. Enabling startup writes a per-user registry entry.
+**Windows:** QuietMetrics runs under the signed-in user's account. It reads operating-system counters and taskbar geometry. Enabling startup writes a per-user registry entry.
 
 CPU temperature is off until the user turns it on. Its setup asks for administrator rights, installs the PawnIO driver after a fixed SHA-256 check, and adds a service that runs from `Program Files` and accepts no input. The app itself keeps running without administrator rights.
- The [distribution guide](docs/DISTRIBUTION.md#privacy-and-local-data) lists settings, logs and diagnostic files that may contain device information.
+
+**Linux:** QuietMetrics is a GNOME Shell extension and runs inside the signed-in user's session. It reads kernel sensor files and runs `nvidia-smi` when an NVIDIA driver is installed. It does not ask for administrator rights.
+
+The [distribution guide](docs/DISTRIBUTION.md#privacy-and-local-data) lists settings, logs and diagnostic files that may contain device information.
 
 ## Release verification
 

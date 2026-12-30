@@ -1,12 +1,14 @@
 # QuietMetrics for Linux
 
+[Back to README](../README.md)
+
 A GNOME top bar version of QuietMetrics: CPU, RAM, swap, GPU temperature, upload and download. Click it for CPU temperature, storage, a network graph, disk speed, and each GPU's load, VRAM, fan and power.
 
 Works on GNOME 46, the version in Ubuntu 24.04.
 
 ## Install
 
-1. Download `QuietMetrics-linux.zip` from [Releases](https://github.com/saad-rafeque/QuietMetrics/releases).
+1. Download `QuietMetrics-linux.zip` from the [latest release](https://github.com/saad-rafeque/QuietMetrics/releases/latest).
 2. Run `gnome-extensions install --force QuietMetrics-linux.zip`.
 3. Log out and back in.
 4. Run `gnome-extensions enable quietmetrics@saad-rafeque.github.io`.

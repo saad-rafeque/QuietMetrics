@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a reproducible problem on Windows or Linux
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Report security vulnerabilities [privately](https://github.com/saad-rafeque/QuietMetrics/security/advisories/new), not here.
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (GNOME)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: QuietMetrics version
+      placeholder: 1.2.0
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe what you expected and what appeared instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware
+      description: For a wrong or missing reading, give the CPU or GPU model, the driver version, and the value another tool shows at the same time.
+  - type: textarea
+    id: display
+    attributes:
+      label: Display
+      description: For a layout problem, give the number of screens, the display scale, the taskbar alignment or GNOME version, and any other taskbar tools or extensions.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or logs
+      description: Remove account names, device names and private file paths first.

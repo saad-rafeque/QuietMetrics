@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/saad-rafeque/QuietMetrics/security/advisories/new
+    about: Report vulnerabilities privately. Do not open a public issue.
+  - name: Troubleshooting on Windows
+    url: https://github.com/saad-rafeque/QuietMetrics/blob/main/docs/TESTING.md
+    about: Overlaps, differences from Task Manager, startup and diagnostics.
