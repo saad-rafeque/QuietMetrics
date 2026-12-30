@@ -14,21 +14,36 @@ internal sealed class StripDrawing : IDisposable {
     internal StripDrawing(Preferences p,float dpi,float availableHeight){
         Padding=3*dpi;Overflow=24*dpi;
         using(var bitmap=new Bitmap(1,1))using(var g=Graphics.FromImage(bitmap)){
-            float natural;using(var font=Theme.Font(p.FontSize*dpi))natural=Math.Max(font.GetHeight(g),p.IconSize*dpi);
-            float fit=Math.Min(1,Math.Max(1,availableHeight-2*Padding)/(p.LayoutRows*natural+(p.LayoutRows-1)*p.RowSpacing*dpi));
-            Font=Theme.Font(p.FontSize*dpi*fit);IconSize=p.IconSize*dpi*fit;TextGap=6*dpi*fit;float rowHeight=Math.Max(Font.GetHeight(g),IconSize);
+            // Text and icons are limited separately, so one never shrinks the other.
+            int rows=MetricLayout.UsedRows(p);float space=Math.Max(1,availableHeight-2*Padding),rowGap=Math.Min(p.RowSpacing*dpi,.3f*space/rows),limit=(space-(rows-1)*rowGap)/rows;
+            float natural;using(var font=Theme.Font(p.FontSize*dpi))natural=font.GetHeight(g);
+            Font=Theme.Font(p.FontSize*dpi*Math.Min(1,limit/natural));IconSize=Math.Min(p.IconSize*dpi,limit);TextGap=Math.Min(6*dpi,IconSize/2);float rowHeight=Math.Max(Font.GetHeight(g),IconSize);
             Plan=MetricLayout.Measure(p,id=>{
-                string value=id=="cpu"||id=="ram"||id=="page"||id=="gpu"||id=="disk"?"100%":id=="used"||id=="free"?"1023 MiB":p.NetworkUnits=="bits"&&(id=="up"||id=="down")?"999 Mbps":"999 MB/s";
-                if(p.ShowLabels)value=Catalog.ShortName(id)+" "+value;
-                return (float)Math.Ceiling(g.MeasureString(value,Font,int.MaxValue,StringFormat.GenericTypographic).Width)+IconSize+TextGap;
-            },rowHeight,p.Spacing*dpi,p.RowSpacing*dpi*fit,64*dpi);
+                return (float)Math.Ceiling(Widest(id,p).Max(x=>g.MeasureString(p.ShowLabels?Catalog.ShortName(id)+" "+x:x,Font,int.MaxValue,StringFormat.GenericTypographic).Width))+1+IconSize+TextGap;
+            },rowHeight,p.Spacing*dpi,rowGap);SmallestGap=Math.Min(4*dpi,p.Spacing*dpi);
         }
+    }
+    readonly float SmallestGap;
+    internal int WantedWidth {get{return (int)Math.Ceiling(Plan.Width+2*Padding);}}
+    internal int SmallestWidth {get{return (int)Math.Ceiling(Plan.Squeeze(0,SmallestGap).Width+2*Padding);}}
+    // The width needed for the readings that fit, including the overflow mark.
+    internal int WidthWithin(int available){
+        if(available>=SmallestWidth)return Math.Min(available,WantedWidth);
+        var shown=Plan.Squeeze(available-2*Padding,SmallestGap).Fit(available-2*Padding,Overflow);return Math.Min(available,(int)Math.Ceiling((shown.Length==0?0:shown.Max(x=>x.Bounds.Right))+2*Padding+Overflow));
+    }
+    // "99.9 MB/s" is wider than "999 MB/s", and unit prefixes differ in width.
+    static IEnumerable<string> Widest(string id,Preferences p){
+        if(id=="gputemp"||id=="cputemp")return new[]{Catalog.Temperature(100)};
+        if(id=="used"||id=="free")return from unit in new[]{1024d,1048576d,1073741824d,1099511627776d} from n in new[]{99.9,1023} select Catalog.Capacity(n*unit);
+        bool network=id=="up"||id=="down",bits=network&&p.NetworkUnits=="bits";
+        if(network||id=="read"||id=="write")return (from unit in new[]{1d,1e3,1e6,1e9} from n in new[]{99.9,999} select Catalog.Rate(bits?n*unit/8:n*unit,bits)).Concat(network?new[]{"Offline"}:new string[0]);
+        return new[]{"100%"};
     }
     internal Bitmap Render(int width,int height,Snapshot s,Preferences p){
         var bitmap=new Bitmap(width,height,PixelFormat.Format32bppPArgb);HitAreas.Clear();
         using(var g=Graphics.FromImage(bitmap))using(var brush=new SolidBrush(Theme.Text))using(var sf=new StringFormat(StringFormat.GenericTypographic){LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap}){
             g.Clear(Color.FromArgb(1,0,0,0));g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
-            var visible=Plan.Fit(width-2*Padding,Overflow);float top=(height-Plan.Height)/2;
+            var visible=Plan.Squeeze(width-2*Padding,SmallestGap).Fit(width-2*Padding,Overflow);float top=(height-Plan.Height)/2;
             foreach(var cell in visible){var area=cell.Bounds;area.Offset(Padding,top);Symbols.Draw(g,cell.Id,new RectangleF(area.X,area.Y+(area.Height-IconSize)/2,IconSize,IconSize),Theme.Text);string value=Catalog.StripValue(cell.Id,s,p);if(p.ShowLabels)value=Catalog.ShortName(cell.Id)+" "+value;
                 g.DrawString(value,Font,brush,new RectangleF(area.X+IconSize+TextGap,area.Y,Math.Max(1,area.Width-IconSize-TextGap),area.Height),sf);HitAreas.Add(Tuple.Create(area,cell.Id));}
             if(visible.Length<Plan.Cells.Count){sf.Alignment=StringAlignment.Center;var area=new RectangleF(Math.Max(0,width-Overflow),0,Math.Min(width,Overflow),height);g.DrawString("···",Font,brush,area,sf);HitAreas.Add(Tuple.Create(area,"overflow"));}
@@ -37,14 +52,31 @@ internal sealed class StripDrawing : IDisposable {
     }
     public void Dispose(){Font.Dispose();}
 }
+internal static class StripPlacement {
+    // Alignment is relative to the whole taskbar. The offset then moves the strip
+    // from there, and it lands on the nearest free position.
+    internal static Rectangle Place(IList<Rectangle> gaps,Rectangle bar,Size wanted,int smallest,Func<int,int> within,string alignment,int offset,int vertical){
+        var usable=gaps.Where(x=>x.Width>=smallest&&x.Height>=wanted.Height).ToArray();if(usable.Length==0)usable=new[]{gaps.OrderByDescending(x=>(long)x.Width*x.Height).First()};
+        double anchor=alignment=="left"?bar.Left:alignment=="center"?bar.Left+bar.Width/2.0:bar.Right,share=alignment=="left"?0:alignment=="center"?.5:1;
+        // Centred apps leave equal space on both sides. Prefer the clock's side, so the
+        // strip does not switch sides whenever an app opens.
+        var start=Nearest(usable,wanted,within,anchor,share,alignment=="center"?bar.Width/8.0:0);var box=offset==0?start:Nearest(usable,wanted,within,start.Left+share*start.Width+offset,share,0);
+        int top=box.Top+(box.Height-Math.Min(wanted.Height,box.Height))/2,height=Math.Min(wanted.Height,box.Height);
+        return new Rectangle(box.Left,Math.Max(box.Top,Math.Min(box.Bottom-height,top+vertical)),box.Width,height);
+    }
+    static Rectangle Nearest(Rectangle[] gaps,Size wanted,Func<int,int> within,double anchor,double share,double slack){
+        var found=gaps.Select(gap=>{int width=Math.Min(gap.Width,within(Math.Min(gap.Width,wanted.Width))),left=(int)Math.Max(gap.Left,Math.Min(gap.Right-width,Math.Round(anchor-share*width)));return new{Distance=Math.Abs(left+share*width-anchor),Box=new Rectangle(left,gap.Top,width,gap.Height)};}).ToArray();
+        double limit=found.Min(x=>x.Distance)+slack;return found.Last(x=>x.Distance<=limit).Box;
+    }
+}
 internal sealed class TaskbarForm : Form {
-    readonly MonitorContext context;readonly ToolTip tip=new ToolTip();
+    readonly MonitorContext context;readonly ToolTip tip=new ToolTip{ShowAlways=true};
     Preferences prefs,lastPreferences;Snapshot sample=new Snapshot(),rendered;
-    StripDrawing drawing;Rectangle renderedBounds;bool lastDark,lastFresh;float lastScale;int lastHeight;string hoverId;
+    StripDrawing drawing,placed;Rectangle renderedBounds;bool lastDark,lastFresh;float lastScale;int lastHeight;string hoverId;long lastClear;
     internal readonly string Device;
     public TaskbarForm(MonitorContext ctx,string device){
         context=ctx;Device=device;Text="QuietMetrics taskbar · "+device;FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;Cursor=Cursors.Hand;AccessibleRole=AccessibleRole.PushButton;
-        ContextMenuStrip=context.MakeMenu();MouseMove+=HoverMetric;MouseLeave+=delegate{hoverId=null;};MouseUp+=delegate(object sender,MouseEventArgs e){if(e.Button==MouseButtons.Left)context.ShowDashboard(this);};
+        ContextMenuStrip=context.MakeMenu();MouseMove+=HoverMetric;MouseLeave+=delegate{hoverId=null;tip.Hide(this);};MouseUp+=delegate(object sender,MouseEventArgs e){if(e.Button==MouseButtons.Left)context.ShowDashboard(this);};
     }
     protected override bool ShowWithoutActivation{get{return true;}}
     protected override CreateParams CreateParams{get{var cp=base.CreateParams;cp.ExStyle|=0x80|0x08000000|0x80000;return cp;}}
@@ -55,27 +87,45 @@ internal sealed class TaskbarForm : Form {
         // a new baseline. The tray/dashboard remain available while warming up.
         if(!ReadingValidity.StripReady(s,p)){Hide();return;}
         var screen=Screen.AllScreens.FirstOrDefault(x=>x.DeviceName==Device);Native.Rect native;
-        if(!space.IsFresh||screen==null||p.Metrics.Count==0||!Native.GetWindowRect(space.Handle,out native)||native.Box.Size!=space.Bounds.Size){Hide();if(space.IsFresh)context.RefreshTaskbars();return;}
+        if(screen==null||!Native.GetWindowRect(space.Handle,out native)){Hide();return;}
+        if(!space.IsFresh||native.Box.Size!=space.Bounds.Size){if(space.IsFresh)context.RefreshTaskbars();Hold(space);return;}
         Rectangle actual=native.Box;bool vertical=space.Vertical;
         if((p.HideFullscreen&&TaskbarLocator.Fullscreen(screen))||!Native.IsWindowVisible(space.Handle)||(vertical?Rectangle.Intersect(actual,screen.Bounds).Width<actual.Width*.8:Rectangle.Intersect(actual,screen.Bounds).Height<actual.Height*.8)){Hide();return;}
-        int dx=actual.X-space.Bounds.X,dy=actual.Y-space.Bounds.Y;var gaps=space.Gaps.Select(x=>new Rectangle(x.X+dx,x.Y+dy,x.Width,x.Height)).ToArray();if(gaps.Length==0){Hide();return;}
+        int dx=actual.X-space.Bounds.X,dy=actual.Y-space.Bounds.Y;var gaps=space.Gaps.Select(x=>new Rectangle(x.X+dx,x.Y+dy,x.Width,x.Height)).ToArray();if(gaps.Length==0){Hold(space);return;}
         int availableHeight=vertical?gaps.Max(x=>x.Height):actual.Height;
         if(drawing==null||!ReferenceEquals(lastPreferences,p)||Math.Abs(lastScale-space.Scale)>.01||lastHeight!=availableHeight){if(drawing!=null)drawing.Dispose();drawing=new StripDrawing(p,space.Scale,availableHeight);lastPreferences=p;lastScale=space.Scale;lastHeight=availableHeight;rendered=null;}
-        int wantedWidth=(int)Math.Ceiling(drawing.Plan.Width+2*drawing.Padding),wantedHeight=(int)Math.Ceiling(drawing.Plan.Height+2*drawing.Padding);
+        int wantedWidth=drawing.WantedWidth,wantedHeight=(int)Math.Ceiling(drawing.Plan.Height+2*drawing.Padding);
+        Rectangle target;if(!vertical)target=StripPlacement.Place(gaps,actual,new Size(wantedWidth,Math.Min(wantedHeight,actual.Height)),drawing.SmallestWidth,drawing.WidthWithin,p.Alignment,p.Offset,p.VerticalOffset);else{
         Rectangle gap=gaps.LastOrDefault(x=>x.Width>=wantedWidth&&x.Height>=wantedHeight);if(gap.IsEmpty)gap=gaps.OrderByDescending(x=>x.Width*x.Height).First();
-        int width=Math.Min(wantedWidth,gap.Width),height=Math.Min(wantedHeight,gap.Height);if(width<24*space.Scale||height<8*space.Scale){Hide();return;}
+        int width=Math.Min(wantedWidth,gap.Width),height=Math.Min(wantedHeight,gap.Height);
         int left=p.Alignment=="left"?gap.Left:p.Alignment=="center"?gap.Left+(gap.Width-width)/2:gap.Right-width;
-        int top=gap.Top+(gap.Height-height)/2;left=Math.Max(gap.Left,Math.Min(gap.Right-width,left+p.Offset));top=Math.Max(gap.Top,Math.Min(gap.Bottom-height,top+p.VerticalOffset));var target=new Rectangle(left,top,width,height);
-        bool raise;if(!context.CanPlaceStrip(space,target,Handle,out raise)){Hide();return;}
-        bool wasVisible=Visible;if(Bounds!=target)Bounds=target;if(!Visible)Show();
+        int top=gap.Top+(gap.Height-height)/2;left=Math.Max(gap.Left,Math.Min(gap.Right-width,left+p.Offset));top=Math.Max(gap.Top,Math.Min(gap.Bottom-height,top+p.VerticalOffset));target=new Rectangle(left,top,width,height);}
+        if(target.Width<24*space.Scale||target.Height<8*space.Scale){Hide();return;}
+        bool raise;var state=context.CheckStrip(space,target,Handle,out raise);if(state==StripState.Checking||state==StripState.Lifted){Hold(space);return;}if(state==StripState.Blocked){Hide();return;}
+        bool wasVisible=Visible;if(Bounds!=target){tip.Hide(this);hoverId=null;Bounds=target;}if(!Visible)Show();lastClear=Native.Now;
         // Explorer can reassert topmost after resume or a taskbar interaction.
         // Recover only when it is actually above us, without stealing focus.
         if(raise)Native.SetWindowPos(Handle,new IntPtr(-1),0,0,0,0,0x13);
-        bool fresh=s.Fresh;if(!wasVisible||!ReferenceEquals(rendered,s)||renderedBounds!=target||lastDark!=Theme.Dark||lastFresh!=fresh){RenderLayer();rendered=s;renderedBounds=target;lastDark=Theme.Dark;lastFresh=fresh;AccessibleName=string.Join(" · ",p.Metrics.Select(id=>Catalog.Items.First(m=>m.Id==id).Name+": "+Catalog.StripValue(id,s,p)))+". Click for details.";}
+        placed=drawing;Redraw(wasVisible,target);
+    }
+    // Windows is rearranging its taskbar. Stay in place while the free space is
+    // measured again, unless something now covers this spot or it takes too long.
+    void Hold(TaskbarSpace space){
+        if(!Visible||drawing==null)return;
+        bool raise;var state=context.CheckStrip(space,Bounds,Handle,out raise);if(state==StripState.Lifted)lastClear=Native.Now;
+        if(state==StripState.Blocked||Native.Now-lastClear>3000){Hide();return;}
+        if(raise)Native.SetWindowPos(Handle,new IntPtr(-1),0,0,0,0,0x13);
+        if(ReferenceEquals(drawing,placed))Redraw(true,Bounds);
+    }
+    void Redraw(bool wasVisible,Rectangle target){
+        var s=sample;var p=prefs;bool fresh=s.Fresh;if(!wasVisible||!ReferenceEquals(rendered,s)||renderedBounds!=target||lastDark!=Theme.Dark||lastFresh!=fresh){RenderLayer();rendered=s;renderedBounds=target;lastDark=Theme.Dark;lastFresh=fresh;AccessibleName=string.Join(" · ",p.Metrics.Select(id=>Catalog.Items.First(m=>m.Id==id).Name+": "+Catalog.StripValue(id,s,p)))+". Click for details.";}
     }
     void HoverMetric(object sender,MouseEventArgs e){
-        if(drawing==null)return;var hit=drawing.HitAreas.FirstOrDefault(x=>x.Item1.Contains(e.Location));string id=hit==null?"overflow":hit.Item2;if(id==hoverId)return;hoverId=id;var metric=Catalog.Items.FirstOrDefault(x=>x.Id==id);
-        tip.SetToolTip(this,metric==null?"More readings · click for the dashboard":metric.Name+": "+Catalog.StripValue(id,sample,prefs)+" · sampled "+sample.Time.ToString("HH:mm:ss")+"\nClick for details · Right-click for settings");
+        if(drawing==null)return;var hit=drawing.HitAreas.FirstOrDefault(x=>x.Item1.Contains(e.Location));string id=hit==null?"":hit.Item2;if(id==hoverId)return;hoverId=id;ShowTip(id);}
+    // Beside the taskbar, not on it, where it would hide the clock and the readings.
+    void ShowTip(string id){var metric=Catalog.Items.FirstOrDefault(x=>x.Id==id);
+        string text=metric==null?(id=="overflow"?"More readings · click for the dashboard":"QuietMetrics · click for the dashboard"):metric.Name+": "+Catalog.StripValue(id,sample,prefs)+" · sampled "+sample.Time.ToString("HH:mm:ss")+"\nClick for details · Right-click for settings";
+        var size=TextRenderer.MeasureText(text,SystemFonts.StatusFont);int above=-size.Height-(int)(12*lastScale);tip.Show(text,this,0,Top+above>=Screen.FromControl(this).Bounds.Top?above:Height+4,8000);
     }
     void RenderLayer(){
         using(var bitmap=drawing.Render(Width,Height,sample,prefs)){

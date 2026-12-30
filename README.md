@@ -1,10 +1,25 @@
 # QuietMetrics
 
-See CPU, RAM, GPU, swap, disk and network activity directly on the Windows taskbar. Stack upload over download, put CPU beside RAM, or arrange any of the eleven readings across up to four rows. Click the transparent strip for a dashboard with recent trends.
+See CPU, RAM, GPU load and temperature, swap, disk and network activity directly on the taskbar (Windows) or top bar (Linux).
+
+## Choose your system
+
+| | Windows 10 or 11 | Linux |
+| --- | --- | --- |
+| Where it shows | On the taskbar | In the GNOME top bar |
+| Works with | Any edition with .NET Framework 4.6.2 or later | GNOME 46, the version in Ubuntu 24.04 |
+| File | `QuietMetrics-portable.zip` | `QuietMetrics-linux.zip` |
+| Guide | [Start here](#start-here) | [Linux guide](linux/README.md) |
+
+**[Download the latest release](https://github.com/saad-rafeque/QuietMetrics/releases/latest).** The rest of this page covers the Windows app. The [Linux guide](linux/README.md) covers the Linux version.
+
+## On Windows
+
+Stack upload over download, put CPU beside RAM, or arrange any of the thirteen readings across up to four rows. Click the transparent strip for a dashboard with recent trends.
 
 [Download the Windows portable ZIP](https://github.com/saad-rafeque/QuietMetrics/releases/latest/download/QuietMetrics-portable.zip) · [Release notes](https://github.com/saad-rafeque/QuietMetrics/releases) · [Contributing](https://github.com/saad-rafeque/QuietMetrics/blob/main/CONTRIBUTING.md)
 
-<img src="docs/images/dashboard-dark.png" width="390" alt="QuietMetrics dark dashboard with CPU and memory trends, network rates, disk activity, pagefile and GPU readings">
+<img src="docs/images/dashboard-dark.png" width="390" alt="QuietMetrics dark dashboard with CPU and memory trends, network rates, disk activity, pagefile, and CPU and GPU temperature">
 
 *Dashboard preview with sample readings.*
 
@@ -15,9 +30,9 @@ See CPU, RAM, GPU, swap, disk and network activity directly on the Windows taskb
 3. Click the taskbar readings or tray icon to open the dashboard. Right-click either for **Settings**, **Task Manager**, or **Exit QuietMetrics**.
 4. In **Settings → Metrics**, choose the readings to display. In **Layout**, arrange them. Changes preview immediately; **Save changes** keeps them, and **Cancel** restores the previous settings.
 
-The application targets Windows 10/11 desktop systems with .NET Framework. A normal Windows 10/11 installation generally already has the required desktop components; no SDK or NuGet package is needed to run it. The supplied build script requires 64-bit Windows with the .NET Framework 4.x compiler and WPF assemblies. .NET Framework 4.8 is the recommended development environment. Administrative rights are not required. See [development setup](docs/DEVELOPMENT.md) for exact compiler paths.
+The application targets Windows 10/11 desktop systems with .NET Framework. A normal Windows 10/11 installation generally already has the required desktop components; no SDK or NuGet package is needed to run it. The supplied build script requires 64-bit Windows with the .NET Framework 4.x compiler and WPF assemblies. .NET Framework 4.8 is the recommended development environment. Administrator rights are needed only for the optional [CPU temperature](#cpu-temperature) setup. See [development setup](docs/DEVELOPMENT.md) for exact compiler paths.
 
-The executable is unsigned. A downloaded copy can trigger Windows reputation checks. The source archive and build instructions are supplied for inspection and rebuilding; no installer or privileged service is involved.
+The executable is unsigned. A downloaded copy can trigger Windows reputation checks. The source archive and build instructions are supplied for inspection and rebuilding; the app has no installer. The optional [CPU temperature](#cpu-temperature) setup adds a driver and a small service, and only after you agree.
 
 ## Documentation
 
@@ -33,9 +48,9 @@ The executable is unsigned. A downloaded copy can trigger Windows reputation che
 
 **Appearance** controls text size, icon size, horizontal spacing, horizontal offset and short labels. The strip has a transparent background; the Windows taskbar shows through. Panels follow Windows' system theme, transparency and animation preferences. Native glass is used where the OS supports it, with a styled fallback elsewhere.
 
-**Layout** provides a drag-and-drop grid, arrow controls, one to four rows, horizontal and vertical spacing, left/center/right alignment, and horizontal/vertical offsets. Dropping a reading onto an occupied cell swaps their positions. The **Stacked pairs** preset puts CPU over RAM beside upload over download. The **Single row** preset restores a horizontal strip. More rows reduce the rendered text and icon size as needed to fit the taskbar's height. Empty columns can be used as spacers, but consume available taskbar width.
+**Layout** provides a drag-and-drop grid, arrow controls, one to four rows, horizontal and vertical spacing, left/center/right alignment, and horizontal/vertical offsets. Dropping a reading onto an occupied cell swaps their positions. The **Stacked pairs** preset puts CPU over RAM beside upload over download. The **Single row** preset restores a horizontal strip. More rows reduce the rendered text and icon size as needed to fit the taskbar's height. Rows and columns without a visible reading take no space.
 
-**Metrics** has independent switches for all eleven taskbar readings:
+**Metrics** has independent switches for all thirteen taskbar readings:
 
 | Reading | Short label | Meaning |
 | --- | --- | --- |
@@ -43,6 +58,8 @@ The executable is unsigned. A downloaded copy can trigger Windows reputation che
 | RAM usage | RAM | Physical memory used as a percentage of physical memory available to Windows |
 | Swap (Windows pagefile) | SWP | Windows paging-file usage percentage |
 | GPU utilization | GPU | Busiest physical GPU engine across available adapters |
+| CPU temperature | CPU° | Processor temperature in °C, after a [one-time setup](#cpu-temperature) |
+| GPU temperature | GPU° | Hottest GPU temperature that a display driver reports, in °C |
 | Disk activity | DSK | Aggregate physical-disk activity derived from idle time |
 | Disk read speed | R | Aggregate physical-disk bytes read per second |
 | Disk write speed | W | Aggregate physical-disk bytes written per second |
@@ -51,13 +68,36 @@ The executable is unsigned. A downloaded copy can trigger Windows reputation che
 | Network upload | UP | Bytes or bits sent per second on the selected route's interface |
 | Network download | DN | Bytes or bits received per second on that interface |
 
-The dashboard also shows optional temperature information from an already-running LibreHardwareMonitor or OpenHardwareMonitor WMI provider. QuietMetrics does not install a sensor driver. Without a compatible provider, temperature is unavailable.
+### CPU temperature
+
+Windows gives normal apps no accurate CPU temperature, so this reading needs a one-time setup. Open **Settings → Behavior** and choose **Turn on…**, or click **N/A · turn on…** in the dashboard. After you agree and Windows asks for administrator permission, QuietMetrics:
+
+- downloads the official installer of [PawnIO](https://github.com/namazso/PawnIO), a signed open-source driver, and checks it against a fixed SHA-256;
+- copies itself to `Program Files\QuietMetrics` and adds the **QuietMetrics CPU temperature** service, which reads only this temperature.
+
+If the sensor doesn't answer, everything is removed again. **Turn off…** in the same place removes the service. PawnIO stays, because other apps may use it; uninstall it in Windows under Apps.
+
+- **Supported:** Intel Core and Xeon processors from about 2010, and AMD Ryzen, Threadripper and EPYC. Others show **N/A**, never an estimate.
+- **Games:** some anti-cheat systems object to hardware drivers. FACEIT blocked PawnIO versions before 2.1; the setup installs 2.2.
+- **Without the setup:** a running LibreHardwareMonitor with its web server on (**Options → Remote Web Server → Run**) or Core Temp also supplies the reading.
+
+**Not yet confirmed on a real Windows PC.** The setup was tested on virtual machines, which have no sensor. Compare it once with another tool, and [report any difference](https://github.com/saad-rafeque/QuietMetrics/issues/new/choose).
+
+### GPU temperature
+
+Not yet confirmed on a real graphics card in Windows. Compare it once with Task Manager and report any difference.
+
+NVIDIA, AMD and Intel GPUs are read through Windows, the same source as Task Manager's GPU temperature. If Windows has no reading for an NVIDIA or AMD card, QuietMetrics asks the library installed with that card's display driver. No administrator rights, extra software or sensor driver are needed. Many integrated GPUs report no temperature; those show **N/A** rather than an estimate. A running hardware monitor can fill that gap when the computer has one GPU of that vendor.
+
+With several GPUs, the taskbar shows the hottest, and the dashboard numbers them by PCI slot so identical cards can be told apart. The dashboard adds video memory, and fan speed and power where the driver reports them. Hover the row to see every GPU and where its temperature came from.
+
+The dashboard's **Hottest sensor** row covers the whole computer and needs LibreHardwareMonitor, OpenHardwareMonitor or Core Temp running. It ignores limits and thermal margins that they publish as temperatures.
 
 **Behavior** controls fullscreen hiding, optional startup with Windows, network units, the storage drive and screens. An empty screen selection follows the primary screen. Each chosen screen needs a Windows taskbar. If none of the saved screens is present, QuietMetrics falls back to the primary screen. With no metrics selected, the tray icon remains available.
 
 ## Placement and recovery
 
-QuietMetrics finds free taskbar space and keeps the strip within that space. Offsets cannot force readings outside a detected safe gap. When a full layout will not fit, it shows the columns that fit with an overflow indicator, or hides the strip if there is no usable room. The dashboard remains accessible through the tray icon.
+QuietMetrics finds free taskbar space and keeps the strip within that space. Offsets cannot force readings outside a detected safe gap. When a full layout will not fit, it closes up the columns first, then shows the columns that fit with an overflow indicator, or hides the strip if there is no usable room. While the Start menu or Search is open, Windows draws its taskbar over every other window, so the readings disappear until you close it. The dashboard remains accessible through the tray icon.
 
 The strip is a separate overlay and does **not** reserve room from Windows. Taskbar buttons, notification controls and other taskbar overlays can change while it is running. Geometry checks, event notifications and accessibility scans update placement; unknown or stale geometry is treated conservatively. See [the collision design and limits](docs/DEVELOPMENT.md#taskbar-placement) and [overlap troubleshooting](docs/TESTING.md#readings-overlap-another-application).
 
@@ -74,6 +114,7 @@ Compare the same metric, device, units and sampling interval. Two applications r
 - **Swap:** the Windows paging file is not total committed memory, the commit limit, or the complete virtual address space.
 - **Disk:** activity and speed aggregate physical disks. Task Manager's selected-disk page describes one device, so it need not match an aggregate.
 - **GPU:** the displayed value is the busiest engine, not a sum of all engines. It depends on Windows GPU performance-counter and driver support.
+- **GPU temperature:** Task Manager shows the selected GPU; QuietMetrics shows the hottest one. A tool that shows the hot spot reads higher than the main GPU temperature.
 - **CPU:** QuietMetrics measures CPU busy time. CPU utility metrics, different averaging windows and different Task Manager views can produce different values. The [developer guide](docs/DEVELOPMENT.md#metric-definitions) records the calculation.
 
 Unknown, unsupported or failed readings are shown as unavailable rather than fabricated. A permanently unavailable GPU or pagefile counter is not proof that the rest of the app has stopped.
@@ -93,6 +134,8 @@ The script produces `dist\QuietMetrics.exe`, including the application icon. The
 | no argument | Start and open the dashboard; a second instance opens the existing dashboard |
 | `--background` | Start with the dashboard closed, as used by Windows startup |
 | `--exit` | Request a clean exit of the current user's running instance |
+| `--update` | Install a newer release without opening the app; exits 0 when installed, 2 when already current, 1 on failure |
+| `--cpu-setup`, `--cpu-remove` | Turn CPU temperature on or off; needs an administrator. Exits 0 when done, 3 for an unsupported processor, 10 when Windows must restart, 11 when the sensor gives no reading, 1 on failure |
 | `--self-test` | Run calculation, configuration, layout, collision and sampler recovery checks |
 | `--ui-test` | Render/check panels, icon geometry, layout and preview/cancel behavior with synthetic readings |
 | `--diagnose` | Collect a short local diagnostic snapshot including taskbar geometry |
@@ -103,9 +146,13 @@ These are separate modes; pass only one mode flag at a time. Tests and diagnosti
 
 Settings are stored per user in `%LOCALAPPDATA%\QuietMetrics\settings.json`, and errors in `errors.log` in that folder. “Portable” means there is no installer; settings are not kept beside the executable. Optional startup uses the current user's `QuietMetrics` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
-There is no telemetry, account, update service, packet capture or external monitoring service. Route selection asks Windows for a route; it does not send a probe to the destination. Diagnostics are local and may identify your adapter, screens, paths and system configuration, so inspect them before sharing. Source and release packages should exclude your saved settings, logs and machine-specific diagnostic captures.
+There is no telemetry, account, packet capture or external monitoring service. The update check described below is the only thing the app requests from the internet. Route selection asks Windows for a route; it does not send a probe to the destination. Diagnostics are local and may identify your adapter, screens, paths and system configuration, so inspect them before sharing. Source and release packages should exclude your saved settings, logs and machine-specific diagnostic captures.
 
-To update, exit QuietMetrics before replacing the executable. Keep the folder path stable if startup is enabled. If you move the folder, disable and re-enable startup after launching from the new path. To remove the app, disable startup, exit, delete its extracted folder and optionally delete `%LOCALAPPDATA%\QuietMetrics`.
+### Updates
+
+About once a day, QuietMetrics asks GitHub whether a newer release exists and shows a notification. Click it, or choose **Install update** in the tray menu, to install. The app downloads the release over HTTPS, compares it with the published SHA-256 checksum, replaces its own executable and restarts. Nothing installs without your click. Turn the check off in **Settings → Behavior**. A beta copy is also offered later betas; a stable copy is not.
+
+To update by hand, exit QuietMetrics before replacing the executable. Keep the folder path stable if startup is enabled. If you move the folder, disable and re-enable startup after launching from the new path. To remove the app, disable startup, exit, delete its extracted folder and optionally delete `%LOCALAPPDATA%\QuietMetrics`.
 
 ## Assets and licensing
 

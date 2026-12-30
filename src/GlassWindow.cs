@@ -7,7 +7,6 @@ using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using Microsoft.Win32;
 
 namespace QuietMetrics {
 internal class GlassWindow : Window,IDisposable {
@@ -22,21 +21,21 @@ internal class GlassWindow : Window,IDisposable {
         UseLayoutRounding=true;SnapsToDevicePixels=true;ShowInTaskbar=true;
         Resources=(ResourceDictionary)XamlReader.Parse(Styles.Replace("ANIMATION_DURATION",SystemParameters.ClientAreaAnimation?"0:0:0.16":"0:0:0"));SetResourceReference(ForegroundProperty,"Text");Content=Surface;
         SourceInitialized+=delegate{ReTheme();};Closed+=delegate{IsDisposed=true;};
-        PreviewKeyDown+=delegate(object s,KeyEventArgs e){if(e.Key==Key.Escape){Close();e.Handled=true;}};
+        // Bubbling, so an open drop-down consumes Escape before the window closes.
+        KeyDown+=delegate(object s,KeyEventArgs e){if(e.Key==Key.Escape){Close();e.Handled=true;}};
         ReTheme();
         IsVisibleChanged+=delegate{if(IsVisible)Glass.Entrance(Surface);};
     }
     public void ReTheme(){
         Resources["Text"]=Glass.Brush(Theme.Dark?"#F1F5FB":"#17243A");Resources["Muted"]=Glass.Brush(Theme.Dark?"#AEBFD1":"#52647B");
-        Resources["Line"]=Glass.Brush(Theme.Dark?"#30FFFFFF":"#20FFFFFF");Resources["Card"]=Glass.Brush(Theme.Dark?"#382A394B":"#80FFFFFF");
+        Resources["Line"]=Glass.Brush(Theme.Dark?"#30FFFFFF":"#2617243A");Resources["Card"]=Glass.Brush(Theme.Dark?"#382A394B":"#80FFFFFF");
         Resources["Hover"]=Glass.Brush(Theme.Dark?"#40536C87":"#C5FFFFFF");Resources["Accent"]=Glass.Brush(Theme.Dark?"#7BE3CD":"#087E71");
         Resources["Blue"]=Glass.Brush(Theme.Dark?"#91BEFF":"#2B65B5");Resources["Track"]=Glass.Brush(Theme.Dark?"#62778D":"#A8B8C8");
         Resources["Popup"]=Glass.Brush(Theme.Dark?"#FF22364C":"#FFF0F5FB");
         var hwnd=new WindowInteropHelper(this).Handle;AcrylicActive=false;
         if(hwnd!=IntPtr.Zero){
             int dark=Theme.Dark?1:0,corner=2;Native.DwmSetWindowAttribute(hwnd,20,ref dark,4);Native.DwmSetWindowAttribute(hwnd,33,ref corner,4);
-            bool transparent=true;using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")){if(key!=null)transparent=Convert.ToInt32(key.GetValue("EnableTransparency",1))!=0;}
-            int backdrop=transparent&&!SystemParameters.HighContrast?3:1;
+            int backdrop=Theme.Transparent&&!SystemParameters.HighContrast?3:1;
             AcrylicActive=Native.DwmSetWindowAttribute(hwnd,38,ref backdrop,4)==0&&backdrop==3;
             var margins=new Native.Margins{Left=AcrylicActive?-1:0,Right=AcrylicActive?-1:0,Top=AcrylicActive?-1:0,Bottom=AcrylicActive?-1:0};Native.DwmExtendFrameIntoClientArea(hwnd,ref margins);
             var source=HwndSource.FromHwnd(hwnd);if(source!=null)source.CompositionTarget.BackgroundColor=Colors.Transparent;
@@ -54,11 +53,12 @@ internal class GlassWindow : Window,IDisposable {
     public void Dispose(){disposing=true;Close();}
     internal void PlaceNear(System.Windows.Forms.Form anchor){
         var screen=anchor==null?System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position):System.Windows.Forms.Screen.FromControl(anchor);var area=screen.WorkingArea;
-        var handle=new WindowInteropHelper(this).EnsureHandle();float scale=Native.Scale(handle);double w=Width*scale,h=Height*scale;
+        var handle=new WindowInteropHelper(this).EnsureHandle();float scale=Native.MonitorScale(new System.Drawing.Point(area.Left+area.Width/2,area.Top+area.Height/2),handle);double w=Width*scale,h=Height*scale;
         double x=anchor==null?area.Right-w-20:anchor.Right-w,y=anchor==null?area.Bottom-h-20:anchor.Top-h-10;
         if(anchor!=null&&anchor.Top<area.Top)y=area.Top+10;
         x=Math.Max(area.Left,Math.Min(area.Right-w,x));y=Math.Max(area.Top,Math.Min(area.Bottom-h,y));
-        Native.SetWindowPos(handle,IntPtr.Zero,(int)x,(int)y,0,0,0x0015);
+        // Crossing to a monitor with another scale resizes the window and can shift it.
+        for(int pass=0;pass<2;pass++)Native.SetWindowPos(handle,IntPtr.Zero,(int)x,(int)y,0,0,0x0015);
     }
     const string Styles=@"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
 <Style TargetType='TextBlock'><Setter Property='Foreground' Value='{DynamicResource Text}'/></Style>

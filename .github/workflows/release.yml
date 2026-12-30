@@ -1,0 +1,99 @@
+name: Publish release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gjs gir1.2-soup-3.0 libglib2.0-bin zip unzip
+      - name: Build, test and package
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('linux/quietmetrics@saad-rafeque.github.io/metadata.json'))['version-name'])")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then echo "Tag $GITHUB_REF_NAME does not match Linux version $version."; exit 1; fi
+          gjs -m linux/tests/run.js
+          ./linux/package.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: QuietMetrics-linux
+          path: dist/QuietMetrics-linux.zip
+          if-no-files-found: error
+
+  publish:
+    needs: linux
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build, test and package
+        shell: powershell
+        run: |
+          .\package.ps1
+          $version = (Get-Item .\dist\QuietMetrics.exe).VersionInfo.ProductVersion
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $version." }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: QuietMetrics-linux
+      - name: Add the Linux file to the checksums
+        shell: powershell
+        run: |
+          $hash = (Get-FileHash QuietMetrics-linux.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          # Unix line ends, so "sha256sum -c" works on Linux too.
+          $lines = @(Get-Content SHA256SUMS.txt) + "$hash  QuietMetrics-linux.zip"
+          [IO.File]::WriteAllText("$PWD\SHA256SUMS.txt", (($lines -join "`n") + "`n"))
+      - name: Publish
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $kind = if ($tag -like '*-beta.*') { '--prerelease' } else { '--latest' }
+          $title = "QuietMetrics $($tag.Substring(1))"
+          $notes = ".github\release-notes\$tag.md"
+          $files = 'QuietMetrics-portable.zip', 'QuietMetrics-linux.zip', 'QuietMetrics-source.zip', 'SHA256SUMS.txt'
+          # Publishing on GitHub's release page creates the tag and an empty release.
+          cmd /c "gh release view $tag >nul 2>nul"
+          if ($LASTEXITCODE -eq 0) {
+            gh release edit $tag $kind --title $title --notes-file $notes
+            if ($LASTEXITCODE -ne 0) { throw 'Updating the release failed.' }
+            gh release upload $tag $files --clobber
+          } else {
+            gh release create $tag $files --verify-tag $kind --title $title --notes-file $notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing failed.' }
+
+  # An older build must find, verify and install what was just published.
+  update:
+    needs: publish
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Update an older build from the published release
+        shell: powershell
+        run: |
+          $path = 'src\AssemblyInfo.cs'
+          $text = [IO.File]::ReadAllText($path) -replace 'InformationalVersion\("[^"]+"\)', 'InformationalVersion("0.0.1-beta.1")'
+          [IO.File]::WriteAllText($path, $text)
+          .\build.ps1
+          $exe = (Resolve-Path .\dist\QuietMetrics.exe).Path
+          if ((Get-Item $exe).VersionInfo.ProductVersion -ne '0.0.1-beta.1') { throw 'The older build has the wrong version.' }
+          $run = Start-Process -FilePath $exe -ArgumentList '--update' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { Get-Content "$env:LOCALAPPDATA\QuietMetrics\errors.log" -ErrorAction SilentlyContinue; throw "Update exited with $($run.ExitCode)." }
+          $now = (Get-Item $exe).VersionInfo.ProductVersion
+          if ("v$now" -ne $env:GITHUB_REF_NAME) { throw "Updated to $now instead of $env:GITHUB_REF_NAME." }
+          Write-Output "PASS: 0.0.1-beta.1 updated itself to $now"

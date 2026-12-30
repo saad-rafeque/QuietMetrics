@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -11,14 +12,34 @@ permissions:
 jobs:
   verify:
     runs-on: windows-2022
+    # Work in progress may fail without a "Run failed" email. Marking the pull
+    # request ready runs everything again, and then a failure counts.
+    continue-on-error: ${{ github.event.pull_request.draft == true }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Build, test and package
         shell: powershell
         run: .\package.ps1
+      - name: Exercise NVIDIA and AMD driver calls with stand-in drivers
+        shell: powershell
+        run: |
+          foreach ($dll in 'nvml.dll', 'atiadlxx.dll') {
+            if (Test-Path "$env:WINDIR\System32\$dll") { throw "A real $dll is installed; refusing to replace it." }
+          }
+          & gcc -shared -static-libgcc -DFAKE_NVML -o nvml.dll verification\FakeDrivers.c
+          if ($LASTEXITCODE -ne 0) { throw 'Stand-in NVIDIA driver did not build.' }
+          & gcc -shared -static-libgcc -o atiadlxx.dll verification\FakeDrivers.c
+          if ($LASTEXITCODE -ne 0) { throw 'Stand-in AMD driver did not build.' }
+          Move-Item nvml.dll, atiadlxx.dll "$env:WINDIR\System32"
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $src = 'AssemblyInfo', 'GpuSensors', 'Sampler', 'Native', 'Settings', 'ReadingValidity', 'MetricLayout', 'CpuTemperature' | ForEach-Object { "src\$_.cs" }
+          & $csc /nologo /out:DriverCalls.exe /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.Management.dll verification\DriverCalls.cs $src
+          if ($LASTEXITCODE -ne 0) { throw 'Driver call check did not build.' }
+          & .\DriverCalls.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Driver call check failed.' }
       - name: Print test reports
         if: always()
         shell: powershell
@@ -26,3 +47,12 @@ jobs:
           foreach ($report in 'dist/self-test.txt', 'dist/verification/ui-checks.txt') {
             if (Test-Path $report) { Get-Content $report }
           }
+      - name: Upload test build and rendered panels
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: QuietMetrics-test-build
+          path: |
+            dist/QuietMetrics.exe
+            dist/verification/*.png
+          if-no-files-found: ignore

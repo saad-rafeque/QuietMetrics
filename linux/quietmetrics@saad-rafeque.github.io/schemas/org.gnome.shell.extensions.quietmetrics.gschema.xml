@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <enum id="org.gnome.shell.extensions.quietmetrics.gpu-mode">
+    <value nick="all" value="0"/>
+    <value nick="hottest" value="1"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.quietmetrics.background">
+    <value nick="chips" value="0"/>
+    <value nick="bar" value="1"/>
+    <value nick="none" value="2"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.quietmetrics.label-style">
+    <value nick="icon" value="0"/>
+    <value nick="text" value="1"/>
+    <value nick="both" value="2"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.quietmetrics.icon-color">
+    <value nick="white" value="0"/>
+    <value nick="blue" value="1"/>
+    <value nick="teal" value="2"/>
+    <value nick="green" value="3"/>
+    <value nick="amber" value="4"/>
+    <value nick="purple" value="5"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.quietmetrics.panel-position">
+    <value nick="left" value="0"/>
+    <value nick="center" value="1"/>
+    <value nick="right" value="2"/>
+  </enum>
+  <schema id="org.gnome.shell.extensions.quietmetrics" path="/org/gnome/shell/extensions/quietmetrics/">
+    <key name="show-cpu" type="b"><default>true</default><summary>Show CPU usage</summary></key>
+    <key name="show-memory" type="b"><default>true</default><summary>Show RAM usage</summary></key>
+    <key name="show-swap" type="b"><default>true</default><summary>Show swap usage</summary></key>
+    <key name="show-network" type="b"><default>true</default><summary>Show upload and download speed</summary></key>
+    <key name="show-gpu-temp" type="b"><default>true</default><summary>Show GPU temperature</summary></key>
+    <key name="show-gpu-usage" type="b"><default>false</default><summary>Show GPU usage</summary></key>
+    <key name="show-cpu-temp" type="b"><default>false</default><summary>Show CPU temperature</summary></key>
+    <key name="gpu-mode" enum="org.gnome.shell.extensions.quietmetrics.gpu-mode"><default>'all'</default><summary>GPUs shown in the top bar</summary></key>
+    <key name="gpu-monitoring" type="b"><default>true</default><summary>Read GPU sensors</summary></key>
+    <key name="interval" type="i"><range min="1" max="10"/><default>2</default><summary>Seconds between updates</summary></key>
+    <key name="fahrenheit" type="b"><default>false</default><summary>Show temperatures in Fahrenheit</summary></key>
+    <key name="network-bits" type="b"><default>false</default><summary>Show network speed in bits per second</summary></key>
+    <key name="hot-temperature" type="i"><range min="50" max="110"/><default>80</default><summary>Highlight temperatures from this many degrees Celsius</summary></key>
+    <key name="check-updates" type="b"><default>true</default><summary>Check GitHub for updates once a day</summary></key>
+    <key name="last-update-check" type="x"><default>0</default><summary>Time of the last successful update check, in Unix seconds</summary></key>
+    <key name="order" type="as"><default>['cpu', 'memory', 'swap', 'gpu', 'network']</default><summary>Order of the readings in the top bar</summary></key>
+    <key name="background" enum="org.gnome.shell.extensions.quietmetrics.background"><default>'chips'</default><summary>Background behind the readings</summary></key>
+    <key name="label-style" enum="org.gnome.shell.extensions.quietmetrics.label-style"><default>'icon'</default><summary>Name readings with an icon, text or both</summary></key>
+    <key name="icon-color" enum="org.gnome.shell.extensions.quietmetrics.icon-color"><default>'white'</default><summary>Icon color</summary></key>
+    <key name="panel-position" enum="org.gnome.shell.extensions.quietmetrics.panel-position"><default>'right'</default><summary>Side of the top bar</summary></key>
+    <key name="text-size" type="i"><range min="70" max="130"/><default>95</default><summary>Text size in percent of the top bar text</summary></key>
+    <key name="icon-size" type="i"><range min="12" max="24"/><default>16</default><summary>Icon size in pixels</summary></key>
+    <key name="spacing" type="i"><range min="0" max="24"/><default>6</default><summary>Space between readings in pixels</summary></key>
+    <key name="high-usage" type="i"><range min="50" max="100"/><default>90</default><summary>Highlight usage from this percentage</summary></key>
+    <key name="available-update" type="s"><default>''</default><summary>Update found by the last check</summary></key>
+    <key name="notified-version" type="s"><default>''</default><summary>Last version the user was notified about</summary></key>
+  </schema>
+</schemalist>

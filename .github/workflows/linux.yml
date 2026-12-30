@@ -1,0 +1,29 @@
+name: Linux tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    # Work in progress may fail without a "Run failed" email. Marking the pull
+    # request ready runs everything again, and then a failure counts.
+    continue-on-error: ${{ github.event.pull_request.draft == true }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gjs gir1.2-soup-3.0 libglib2.0-bin zip unzip
+      - run: gjs -m linux/tests/run.js
+      - name: Read the live release feed
+        run: |
+          curl -sSfL --retry 5 --retry-all-errors -o releases.atom https://github.com/saad-rafeque/QuietMetrics/releases.atom
+          gjs -m linux/tests/feed.js releases.atom
+      - run: ./linux/package.sh

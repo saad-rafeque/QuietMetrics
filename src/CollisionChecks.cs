@@ -66,6 +66,7 @@ internal static class CollisionChecks {
         fullscreen.Bounds=new Rectangle(-1920,1,1920,1079);
         Require(!CollisionGeometry.IsForegroundFullscreen(fullscreen,foreground,leftMonitor)&&!CollisionGeometry.IsForegroundFullscreen(fullscreen,IntPtr.Zero,leftMonitor),"Partial monitor coverage or missing foreground identity must not count as fullscreen.");
         Require(!new CollisionScene().SameGeometry(new CollisionScene{AllowFullscreen=true}),"A fullscreen-policy change must invalidate scene geometry.");
+        Require(CollisionGeometry.IsShellSurface("StartMenuExperienceHost","Windows.UI.Core.CoreWindow")&&CollisionGeometry.IsShellSurface("explorer","XamlExplorerHostIslandWindow")&&!CollisionGeometry.IsShellSurface("explorer","CabinetWClass")&&!CollisionGeometry.IsShellSurface("game","Windows.UI.Core.CoreWindow"),"The Start menu must not count as a fullscreen app; file windows and games must.");
         results.Add("PASS: explicit fullscreen preference, foreground-only exemption, retained overlays and per-monitor coverage");
 
         var fresh=new TaskbarSpace{Stamp=1000};
