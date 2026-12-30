@@ -50,7 +50,9 @@ jobs:
         shell: powershell
         run: |
           $hash = (Get-FileHash QuietMetrics-linux.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          Add-Content SHA256SUMS.txt "$hash  QuietMetrics-linux.zip" -Encoding ASCII
+          # Unix line ends, so "sha256sum -c" works on Linux too.
+          $lines = @(Get-Content SHA256SUMS.txt) + "$hash  QuietMetrics-linux.zip"
+          [IO.File]::WriteAllText("$PWD\SHA256SUMS.txt", (($lines -join "`n") + "`n"))
       - name: Publish
         shell: powershell
         env:
