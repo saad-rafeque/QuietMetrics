@@ -53,9 +53,10 @@ class QuietMetricsIndicator extends PanelMenu.Button {
             if (open)
                 this._updateMenu();
         });
-        // GNOME gives each side of the top bar less than half the screen and cuts off the
-        // rest. When names no longer fit, icons alone are readable; "GP…" is not.
-        this._compact = false;
+        // GNOME gives each side of the top bar less than half the screen. When the readings
+        // need more, step 1 drops the names and step 2 also uses the default sizes, because
+        // the alternative is cut-off text or system icons pushed off the screen.
+        this._compact = 0;
         this._compactId = 0;
         this._box.connect('notify::allocation', () => this._checkRoom());
         this.connect('destroy', () => {
@@ -67,15 +68,17 @@ class QuietMetricsIndicator extends PanelMenu.Button {
     }
 
     _checkRoom() {
-        if (this._compact || this._compactId || this._settings.get_string('label-style') === 'icon')
+        const side = this.container.get_parent();
+        if (this._compact === 2 || this._compactId || !side || this._box.width <= 0)
             return;
-        const needed = this._box.get_preferred_width(-1)[1];
-        if (this._box.width <= 0 || this._box.width >= needed - 1)
+        const cutOff = this._box.width < this._box.get_preferred_width(-1)[1] - 1;
+        const tooWide = side.width > 0 && side.width < side.get_preferred_width(-1)[0] - 1;
+        if (!cutOff && !tooWide)
             return;
         // Children cannot be replaced while they are being laid out.
         this._compactId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this._compactId = 0;
-            this._compact = true;
+            this._compact++;
             this._build();
             return GLib.SOURCE_REMOVE;
         });
@@ -93,7 +96,7 @@ class QuietMetricsIndicator extends PanelMenu.Button {
 
     // Builds the top bar again from the settings. Runs only when a setting changes.
     rebuild() {
-        this._compact = false;
+        this._compact = 0;
         this._build();
     }
 
@@ -101,15 +104,17 @@ class QuietMetricsIndicator extends PanelMenu.Button {
         const settings = this._settings;
         const style = settings.get_string('label-style');
         const background = settings.get_string('background');
+        const size = key => this._compact === 2
+            ? Math.min(settings.get_int(key), settings.get_default_value(key).deepUnpack()) : settings.get_int(key);
         const color = ICON_COLORS[settings.get_string('icon-color')];
         const icon = name => new St.Icon({
-            gicon: this._icon(name), icon_size: settings.get_int('icon-size'), style_class: 'quietmetrics-icon',
+            gicon: this._icon(name), icon_size: size('icon-size'), style_class: 'quietmetrics-icon',
             style: color ? `color: ${color};` : null, y_align: Clutter.ActorAlign.CENTER,
         });
 
         this._box.destroy_all_children();
         this._box.style_class = background === 'none' ? '' : `quietmetrics-${background}`;
-        this._box.style = `spacing: ${settings.get_int('spacing')}px; font-size: ${settings.get_int('text-size') / 100}em;`;
+        this._box.style = `spacing: ${size('spacing')}px; font-size: ${size('text-size') / 100}em;`;
         this._chips = new Map();
         // Names missing from the saved order are added, unknown ones dropped.
         const order = [...new Set([...settings.get_strv('order'), ...Object.keys(GROUPS)])].filter(key => GROUPS[key]);
@@ -124,7 +129,7 @@ class QuietMetricsIndicator extends PanelMenu.Button {
                     chip.add_child(icon(iconName));
                 const value = this._label(WAITING, 'quietmetrics-value');
                 chip.add_child(value);
-                return {label: value, widest: 0};
+                return {label: value, widest: 0, template: key === 'network' ? '88.8 MB' : '88%'};
             });
             this._box.add_child(chip);
             this._chips.set(key, {chip, values});
@@ -233,10 +238,16 @@ class QuietMetricsIndicator extends PanelMenu.Button {
             value.markup = markup;
             label.clutter_text.set_markup(markup);
             // Keep the widest size seen, so the bar does not shift as numbers grow and shrink.
+            // Room for a common long value is kept from the start.
             // set_width() moves minimum and natural width together: a minimum above the natural
             // width makes Clutter abort, which would take the whole desktop down.
             if (label.get_stage()) {
                 label.set_width(-1);
+                if (!value.widest) {
+                    label.text = value.template;
+                    value.widest = label.get_preferred_width(-1)[1];
+                    label.clutter_text.set_markup(markup);
+                }
                 value.widest = Math.max(value.widest, label.get_preferred_width(-1)[1]);
                 label.set_width(value.widest);
             }

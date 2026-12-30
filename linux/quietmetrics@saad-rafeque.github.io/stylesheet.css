@@ -5,7 +5,7 @@
 .quietmetrics-bar .quietmetrics-chip { padding: 0 2px; }
 .quietmetrics-icon { -st-icon-style: symbolic; }
 .quietmetrics-name { font-weight: normal; }
-.quietmetrics-value { font-weight: bold; font-feature-settings: "tnum"; }
+.quietmetrics-value { font-weight: bold; text-align: center; font-feature-settings: "tnum"; }
 
 .quietmetrics-menu { width: 21em; }
 .quietmetrics-row { spacing: 12px; padding: 5px 12px; }

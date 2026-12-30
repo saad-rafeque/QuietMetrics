@@ -59,9 +59,9 @@ export default class QuietMetricsPreferences extends ExtensionPreferences {
         const style = group(look, 'Style');
         choice(style, 'background', 'Background', ['One for each reading', 'One for all', 'None']);
         choice(style, 'label-style', 'Name readings with', ['Icon', 'Text', 'Icon and text'],
-            'Icons alone are used when names do not fit');
+            'Names are left out when they do not fit');
         choice(style, 'icon-color', 'Icon color', ['White', 'Blue', 'Teal', 'Green', 'Amber', 'Purple']);
-        choice(style, 'panel-position', 'Position', ['Left', 'Center', 'Right']);
+        choice(style, 'panel-position', 'Position', ['Left', 'Center', 'Right'], 'Center moves the clock to the side');
         const size = group(look, 'Size');
         number(size, 'text-size', 'Text size (%)', 70, 130);
         number(size, 'icon-size', 'Icon size (pixels)', 12, 24);
