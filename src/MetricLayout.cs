@@ -9,7 +9,9 @@ public sealed class MetricPlacement {
     public int Column {get;set;}
 }
 internal static class MetricLayout {
-    internal static readonly string[] Order={"cpu","ram","up","down","gpu","gputemp","page","disk","read","write","used","free"};
+    internal static readonly string[] Order={"cpu","ram","up","down","gpu","gputemp","page","disk","read","write","used","free","cputemp"};
+    // One column per reading, so a single row can hold them all.
+    internal static readonly int Columns=Order.Length;
     internal static List<MetricPlacement> Preset(bool stacked){return Order.Select((id,i)=>new MetricPlacement{Id=id,Row=stacked?i%2:0,Column=stacked?i/2:i}).ToList();}
     internal static void Normalize(Preferences p){
         p.LayoutRows=Math.Max(1,Math.Min(4,p.LayoutRows));p.RowSpacing=Math.Max(0,Math.Min(16,p.RowSpacing));p.VerticalOffset=Math.Max(-200,Math.Min(200,p.VerticalOffset));
@@ -17,12 +19,12 @@ internal static class MetricLayout {
         if(p.Placements==null)p.Placements=Preset(true);
         var valid=p.Placements.Where(x=>x!=null&&Catalog.Items.Any(m=>m.Id==x.Id)).GroupBy(x=>x.Id).Select(x=>x.First()).ToList();
         var occupied=new HashSet<int>();
-        foreach(var item in valid){item.Row=Math.Max(0,Math.Min(p.LayoutRows-1,item.Row));item.Column=Math.Max(0,Math.Min(11,item.Column));int cell=item.Column*p.LayoutRows+item.Row;if(occupied.Contains(cell)){cell=Enumerable.Range(0,12*p.LayoutRows).First(x=>!occupied.Contains(x));item.Row=cell%p.LayoutRows;item.Column=cell/p.LayoutRows;}occupied.Add(cell);}
+        foreach(var item in valid){item.Row=Math.Max(0,Math.Min(p.LayoutRows-1,item.Row));item.Column=Math.Max(0,Math.Min(Columns-1,item.Column));int cell=item.Column*p.LayoutRows+item.Row;if(occupied.Contains(cell)){cell=Enumerable.Range(0,Columns*p.LayoutRows).First(x=>!occupied.Contains(x));item.Row=cell%p.LayoutRows;item.Column=cell/p.LayoutRows;}occupied.Add(cell);}
         // A reading that is new to these settings goes next to the visible ones. A
         // hidden reading gives up its cell; a visible one never moves.
         foreach(string id in Order)if(!valid.Any(x=>x.Id==id)){
-            var item=new MetricPlacement{Id=id};int spare=Enumerable.Range(0,12*p.LayoutRows).First(x=>!occupied.Contains(x));
-            int cell=Enumerable.Range(0,12*p.LayoutRows).First(x=>!valid.Any(y=>p.Metrics.Contains(y.Id)&&Cell(y,p)==x));
+            var item=new MetricPlacement{Id=id};int spare=Enumerable.Range(0,Columns*p.LayoutRows).First(x=>!occupied.Contains(x));
+            int cell=Enumerable.Range(0,Columns*p.LayoutRows).First(x=>!valid.Any(y=>p.Metrics.Contains(y.Id)&&Cell(y,p)==x));
             var hidden=valid.FirstOrDefault(x=>Cell(x,p)==cell);if(hidden!=null){hidden.Row=spare%p.LayoutRows;hidden.Column=spare/p.LayoutRows;}
             item.Row=cell%p.LayoutRows;item.Column=cell/p.LayoutRows;occupied.Add(hidden==null?cell:spare);valid.Add(item);
         }
@@ -31,7 +33,7 @@ internal static class MetricLayout {
     static IEnumerable<MetricPlacement> Shown(Preferences p){return p.Placements.Where(x=>p.Metrics.Contains(x.Id)).OrderBy(x=>x.Column).ThenBy(x=>x.Row);}
     // Columns without a visible reading go last, so the editor matches the taskbar.
     internal static void Compact(Preferences p){
-        var order=Shown(p).Select(x=>x.Column).Concat(Enumerable.Range(0,12)).Distinct().ToList();foreach(var item in p.Placements)item.Column=order.IndexOf(item.Column);
+        var order=Shown(p).Select(x=>x.Column).Concat(Enumerable.Range(0,Columns)).Distinct().ToList();foreach(var item in p.Placements)item.Column=order.IndexOf(item.Column);
     }
     // Fills the chosen number of rows, visible readings first, in their current order.
     internal static void Reflow(Preferences p,int rows){
@@ -41,7 +43,7 @@ internal static class MetricLayout {
     internal static int UsedRows(Preferences p){return Math.Max(1,Shown(p).Select(x=>x.Row).Distinct().Count());}
     static int Cell(MetricPlacement item,Preferences p){return item.Column*p.LayoutRows+item.Row;}
     internal static void Move(Preferences p,string id,int row,int column){
-        row=Math.Max(0,Math.Min(p.LayoutRows-1,row));column=Math.Max(0,Math.Min(11,column));var item=p.Placements.First(x=>x.Id==id);
+        row=Math.Max(0,Math.Min(p.LayoutRows-1,row));column=Math.Max(0,Math.Min(Columns-1,column));var item=p.Placements.First(x=>x.Id==id);
         var other=p.Placements.FirstOrDefault(x=>x.Id!=id&&x.Row==row&&x.Column==column);if(other!=null){other.Row=item.Row;other.Column=item.Column;}item.Row=row;item.Column=column;
     }
     internal static GridPlan Measure(Preferences p,Func<string,float> width,float rowHeight,float columnGap,float rowGap){

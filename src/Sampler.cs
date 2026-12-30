@@ -16,10 +16,10 @@ internal sealed class Snapshot {
     public int Generation;
     public string Status="Warming up";
     public bool Fresh {get{return ReadingValidity.Fresh(Stamp,Native.Now);}}
-    public double Cpu=double.NaN,Ram=double.NaN,Page=double.NaN,Disk=double.NaN,Read=double.NaN,Write=double.NaN,Up=double.NaN,Down=double.NaN,Gpu=double.NaN,GpuTemp=double.NaN;
+    public double Cpu=double.NaN,Ram=double.NaN,Page=double.NaN,Disk=double.NaN,Read=double.NaN,Write=double.NaN,Up=double.NaN,Down=double.NaN,Gpu=double.NaN,GpuTemp=double.NaN,CpuTemp=double.NaN;
     public double RamUsed=double.NaN,RamTotal=double.NaN,StorageFree=double.NaN,StorageTotal=double.NaN;
     public GpuReading[] Gpus=new GpuReading[0];
-    public string Adapter="Detecting connection…",Temperature="Unavailable — no sensor provider";
+    public string Adapter="Detecting connection…",CpuSource="",Temperature="Unavailable — no hardware monitor";
     public NetworkReadingState NetworkState=NetworkReadingState.WarmingUp;
 }
 internal sealed class SensorReading {internal long Stamp;internal int Generation;internal string Text;internal SensorValue[] Values;}
@@ -54,7 +54,7 @@ internal sealed class Sampler : IDisposable {
     internal volatile bool DetailsOpen;
     internal volatile Preferences Preferences;
     internal volatile Snapshot Latest=new Snapshot();
-    long previousIdle,previousKernel,previousUser,previousReceived,previousSent,netTime,adapterStamp,nextGpuRetry,nextSensor,nextGpuRead,nextErrorLog;
+    long previousIdle,previousKernel,previousUser,previousReceived,previousSent,netTime,adapterStamp,nextGpuRetry,lastSensor,nextGpuRead,nextErrorLog;
     string previousAdapter="";
     NetworkInterface cachedAdapter;
     uint cachedIndex;
@@ -73,7 +73,7 @@ internal sealed class Sampler : IDisposable {
     internal void SetPaused(bool value){if(disposed)return;paused=value;lock(publication){Invalidate();Latest=new Snapshot{Status=value?"Paused":"Recovering",Generation=generation};}try{if(timer!=null)timer.Change(value?Timeout.Infinite:0,1000);}catch(ObjectDisposedException){}}
     void ResetBaselines(){
         previousIdle=previousKernel=previousUser=previousReceived=previousSent=netTime=0;previousAdapter="";cachedAdapter=null;adapterStamp=0;
-        sensorReading=null;gpuState=null;nextSensor=nextGpuRetry=nextGpuRead=0;
+        sensorReading=null;gpuState=null;lastSensor=nextGpuRetry=nextGpuRead=0;
         cpuCounters.Dispose();pageCounters.Dispose();diskCounters.Dispose();
         if(gpu!=null){gpu.Dispose();gpu=null;}if(gpuMemory!=null){gpuMemory.Dispose();gpuMemory=null;}
     }
@@ -108,7 +108,7 @@ internal sealed class Sampler : IDisposable {
             }else if(gpu!=null){gpu.Dispose();gpu=null;}
             if(details){if(gpuMemory==null){gpuMemory=new Counters();gpuMemory.Add("memory",@"\GPU Adapter Memory(*)\Dedicated Usage");}gpuMemory.Collect();}
             else if(gpuMemory!=null){gpuMemory.Dispose();gpuMemory=null;}
-            ReadGpuDetails(s,now,epoch,details||p.Metrics.Contains("gputemp"),details);
+            ReadGpuDetails(s,now,epoch,details||p.Metrics.Contains("gputemp"),details,details||p.Metrics.Contains("cputemp"));
             lock(publication)if(!disposed&&!paused&&epoch==generation){
                 if(Native.Now-now>2500){Latest=new Snapshot{Stamp=now,Status="Delayed",Generation=epoch};Interlocked.Exchange(ref resetPending,1);}
                 else Latest=s;
@@ -139,13 +139,17 @@ internal sealed class Sampler : IDisposable {
     }
     // Driver and WMI calls can stall, so they run on at most one worker each and
     // the tick only picks up finished, recent results of its own generation.
-    void ReadGpuDetails(Snapshot s,long now,int epoch,bool wanted,bool details){
+    void ReadGpuDetails(Snapshot s,long now,int epoch,bool wanted,bool details,bool cpu){
         if(wanted&&now>=nextGpuRead&&Interlocked.CompareExchange(ref gpuBusy,1,0)==0){nextGpuRead=now+1900;gpuProbeUsed=true;ThreadPool.QueueUserWorkItem(ReadGpus,epoch);}
         else if(!wanted&&gpuProbeUsed&&Interlocked.CompareExchange(ref gpuBusy,1,0)==0){gpuProbeUsed=false;gpuState=null;nextGpuRead=0;ThreadPool.QueueUserWorkItem(ReleaseGpus);}
         var state=gpuState;var gpus=wanted&&state!=null&&state.Generation==epoch&&now-state.Stamp<=6000?state.Gpus:new GpuReading[0];
         bool missing=gpus.Any(x=>double.IsNaN(x.Temperature));var reading=sensorReading;bool provider=reading!=null&&reading.Values.Length>0;
-        if((details||missing)&&now>=nextSensor&&Interlocked.CompareExchange(ref sensorBusy,1,0)==0){nextSensor=now+(provider&&missing?5000:details?15000:60000);ThreadPool.QueueUserWorkItem(ReadSensors,epoch);}
-        bool current=reading!=null&&reading.Generation==epoch&&now-reading.Stamp<=30000;
+        // The app's own service comes first, then any hardware monitor that is running.
+        if(cpu){var own=CpuBoard.Read(CpuBoard.Shared,now);if(!double.IsNaN(own.Celsius)){s.CpuTemp=own.Celsius;s.CpuSource=own.Detail;cpu=false;}}
+        // A running monitor is read often. Without one, look for it now and then.
+        if((details||missing||cpu)&&(lastSensor==0||now-lastSensor>=(provider?3000:details?10000:30000))&&Interlocked.CompareExchange(ref sensorBusy,1,0)==0){lastSensor=now;ThreadPool.QueueUserWorkItem(ReadSensors,epoch);}
+        bool current=reading!=null&&reading.Generation==epoch&&now-reading.Stamp<=(provider?12000:45000);
+        if(cpu&&current){var hot=CpuTemperature.Select(reading.Values);if(hot!=null){s.CpuTemp=hot.Value;s.CpuSource=hot.Name;}}
         if(details){s.Temperature="Checking sensors…";if(current)s.Temperature=reading.Text+(reading.Text.StartsWith("Unavailable")?"":" · "+Math.Max(0,(now-reading.Stamp)/1000)+"s ago");}
         if(missing&&current)gpus=SensorProvider.FillMissing(gpus,reading.Values);
         if(gpuMemory!=null){var used=gpuMemory.ReadAll("memory");gpus=gpus.Select(x=>x.WithMemory(used)).ToArray();}
@@ -159,16 +163,19 @@ internal sealed class Sampler : IDisposable {
     }
     void ReleaseGpus(object state){try{gpuProbe.Dispose();}finally{Interlocked.Exchange(ref gpuBusy,0);}}
     void ReadSensors(object state){
-        int epoch=(int)state;long started=Native.Now;string text="Unavailable — no sensor provider";var values=new List<SensorValue>();
+        int epoch=(int)state;long started=Native.Now;string text="Unavailable — no hardware monitor";var values=new List<SensorValue>();
         try{
-            foreach(string ns in new[]{@"root\LibreHardwareMonitor",@"root\OpenHardwareMonitor"}){
+            values=MonitorServer.Read();if(CpuTemperature.Select(values)==null)values.AddRange(CoreTemp.Read());
+            // Older versions of both monitors answer through WMI instead.
+            if(values.Count==0)foreach(string ns in new[]{@"root\LibreHardwareMonitor",@"root\OpenHardwareMonitor"}){
                 try{
                     var options=new EnumerationOptions{Timeout=TimeSpan.FromSeconds(2),ReturnImmediately=true};
                     using(var search=new ManagementObjectSearcher(ns,"SELECT Name, Identifier, Value FROM Sensor WHERE SensorType = 'Temperature'",options))using(var found=search.Get())
                         foreach(ManagementObject sensor in found)using(sensor){object raw=sensor["Value"];if(raw!=null)values.Add(new SensorValue{Name=Convert.ToString(sensor["Name"]),Identifier=Convert.ToString(sensor["Identifier"]),Value=Convert.ToDouble(raw)});}
                 }catch(ManagementException){}catch(UnauthorizedAccessException){}catch(System.Runtime.InteropServices.COMException){}
-                var hottest=SensorProvider.Hottest(values);if(hottest!=null){text=hottest.Name+"  "+Catalog.Temperature(hottest.Value);break;}
+                if(values.Count>0)break;
             }
+            var hottest=SensorProvider.Hottest(values);if(hottest!=null)text=hottest.Name+"  "+Catalog.Temperature(hottest.Value);
             if(!disposed&&!paused&&epoch==generation)sensorReading=new SensorReading{Stamp=started,Generation=epoch,Text=text,Values=values.ToArray()};
         }catch(Exception ex){if(!disposed)Config.Log(ex);}finally{Interlocked.Exchange(ref sensorBusy,0);}
     }

@@ -59,7 +59,7 @@ internal sealed class Metric {
     public override string ToString(){return Name;}
 }
 internal static class Catalog {
-    internal static readonly Metric[] Items={new Metric("cpu","CPU usage","\uE950"),new Metric("ram","RAM usage","\uE964"),new Metric("page","Swap (Windows pagefile)","\uE8F1"),new Metric("gpu","GPU utilization","\uE950"),new Metric("gputemp","GPU temperature","\uE9CA"),new Metric("disk","Disk activity","\uEDA2"),new Metric("read","Disk read speed","\uE896"),new Metric("write","Disk write speed","\uE898"),new Metric("used","Storage used","\uE8B7"),new Metric("free","Storage free","\uE8B7"),new Metric("up","Network upload","\uE74A"),new Metric("down","Network download","\uE74B")};
+    internal static readonly Metric[] Items={new Metric("cpu","CPU usage","\uE950"),new Metric("ram","RAM usage","\uE964"),new Metric("cputemp","CPU temperature","\uE9CA"),new Metric("page","Swap (Windows pagefile)","\uE8F1"),new Metric("gpu","GPU utilization","\uE950"),new Metric("gputemp","GPU temperature","\uE9CA"),new Metric("disk","Disk activity","\uEDA2"),new Metric("read","Disk read speed","\uE896"),new Metric("write","Disk write speed","\uE898"),new Metric("used","Storage used","\uE8B7"),new Metric("free","Storage free","\uE8B7"),new Metric("up","Network upload","\uE74A"),new Metric("down","Network download","\uE74B")};
     public static string Percent(double n) {return double.IsNaN(n)?"—":n.ToString("0")+"%";}
     public static string Temperature(double n) {return double.IsNaN(n)?"—":n.ToString("0")+" °C";}
     static string Scaled(double n,double divisor,string[] units){if(double.IsNaN(n)||double.IsInfinity(n)||n<0)return "—";int i=0;while(n>=divisor&&i<units.Length-1){n/=divisor;i++;}if(i<units.Length-1&&Math.Round(n,n>=100?0:1)>=divisor){n/=divisor;i++;}return n.ToString(n>=100?"0":"0.#")+" "+units[i];}
@@ -72,9 +72,9 @@ internal static class Catalog {
             if(s.NetworkState==NetworkReadingState.Offline)return "Offline";
             if(s.NetworkState==NetworkReadingState.Unavailable)return "N/A";
         }
-        switch(id){case "cpu":return Percent(s.Cpu);case "ram":return Percent(s.Ram);case "page":return Percent(s.Page);case "gpu":return Percent(s.Gpu);case "gputemp":return Temperature(s.GpuTemp);case "disk":return Percent(s.Disk);case "read":return Rate(s.Read,false);case "write":return Rate(s.Write,false);case "used":return Capacity(s.StorageTotal-s.StorageFree);case "free":return Capacity(s.StorageFree);case "up":return Rate(s.Up,p.NetworkUnits=="bits");case "down":return Rate(s.Down,p.NetworkUnits=="bits");}return "—";
+        switch(id){case "cpu":return Percent(s.Cpu);case "ram":return Percent(s.Ram);case "page":return Percent(s.Page);case "gpu":return Percent(s.Gpu);case "gputemp":return Temperature(s.GpuTemp);case "cputemp":return Temperature(s.CpuTemp);case "disk":return Percent(s.Disk);case "read":return Rate(s.Read,false);case "write":return Rate(s.Write,false);case "used":return Capacity(s.StorageTotal-s.StorageFree);case "free":return Capacity(s.StorageFree);case "up":return Rate(s.Up,p.NetworkUnits=="bits");case "down":return Rate(s.Down,p.NetworkUnits=="bits");}return "—";
     }
-    public static string ShortName(string id){switch(id){case "cpu":return "CPU";case "ram":return "RAM";case "page":return "SWP";case "gpu":return "GPU";case "gputemp":return "TEMP";case "disk":return "DSK";case "read":return "R";case "write":return "W";case "up":return "UP";case "down":return "DN";case "used":return "USED";default:return "FREE";}}
+    public static string ShortName(string id){switch(id){case "cpu":return "CPU";case "ram":return "RAM";case "page":return "SWP";case "gpu":return "GPU";case "gputemp":return "GPU°";case "cputemp":return "CPU°";case "disk":return "DSK";case "read":return "R";case "write":return "W";case "up":return "UP";case "down":return "DN";case "used":return "USED";default:return "FREE";}}
     internal static string StripValue(string id,Snapshot sample,Preferences preferences){
         if((id=="up" || id=="down") && sample.NetworkState==NetworkReadingState.WarmingUp)return "Wait";
         string value=Value(id,sample,preferences);

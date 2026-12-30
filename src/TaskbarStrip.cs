@@ -33,7 +33,7 @@ internal sealed class StripDrawing : IDisposable {
     }
     // "99.9 MB/s" is wider than "999 MB/s", and unit prefixes differ in width.
     static IEnumerable<string> Widest(string id,Preferences p){
-        if(id=="gputemp")return new[]{Catalog.Temperature(100)};
+        if(id=="gputemp"||id=="cputemp")return new[]{Catalog.Temperature(100)};
         if(id=="used"||id=="free")return from unit in new[]{1024d,1048576d,1073741824d,1099511627776d} from n in new[]{99.9,1023} select Catalog.Capacity(n*unit);
         bool network=id=="up"||id=="down",bits=network&&p.NetworkUnits=="bits";
         if(network||id=="read"||id=="write")return (from unit in new[]{1d,1e3,1e6,1e9} from n in new[]{99.9,999} select Catalog.Rate(bits?n*unit/8:n*unit,bits)).Concat(network?new[]{"Offline"}:new string[0]);

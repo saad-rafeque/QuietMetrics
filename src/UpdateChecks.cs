@@ -23,6 +23,13 @@ internal static class UpdateChecks {
         Require(Pick("1.1.1",beta,stable)=="1.2.0"&&Pick("1.2.0-beta.1",stable)=="1.2.0"&&Pick("1.2.0-beta.1",beta,stable)=="1.3.0-beta.1"&&Pick("1.2.0",beta,stable)=="none","Stable copies ignore betas; beta copies see both");
         Require(Pick("1.1.1",Release("v2.0.0",false,linux),stable)=="1.2.0"&&Pick("1.1.1",Release("v2.0.0",false,"QuietMetrics-portable.zip"))=="none","A release without a Windows package or checksums is skipped");
         Require(Pick("1.1.1",Release("v2.0.0",false,both,"https://example.com/x"))=="none","Files outside this project's releases are refused");
+        // The release feed stands in when GitHub's hourly request limit is used up.
+        Func<string,string> entry=tag=>"<entry><id>tag:github.com,2008:Repository/1/"+tag+"</id><link rel=\"alternate\" type=\"text/html\" href=\"https://github.com/saad-rafeque/QuietMetrics/releases/tag/"+tag+"\"/><content type=\"html\">&lt;a href=&quot;https://github.com/saad-rafeque/QuietMetrics/releases/tag/v9.9.9&quot;&gt;</content></entry>";
+        string feed="<feed>"+entry("v1.3.0-beta.1")+entry("v1.2.1")+entry("v1.2.0")+entry("notes")+"</feed>",listed=new string('a',64)+"  QuietMetrics-portable.zip\n";
+        Func<string,Func<string,string>,string> pick=(current,read)=>{var found=Updater.SelectFeed(feed,ReleaseVersion.Parse(current),read);return found==null?"none":found.Version+" "+found.PackageUrl;};
+        Require(pick("1.1.1",url=>listed)=="1.2.1 https://github.com/saad-rafeque/QuietMetrics/releases/download/v1.2.1/QuietMetrics-portable.zip","The feed must give the newest stable version");
+        Require(pick("1.2.0-beta.2",url=>listed).StartsWith("1.3.0-beta.1 ")&&pick("1.2.1",url=>listed)=="none","Feed channels must match the normal check");
+        Require(pick("1.1.1",url=>url.Contains("v1.2.1")?new string('a',64)+"  QuietMetrics-linux.zip\n":listed).StartsWith("1.2.0 "),"A feed version without a Windows package is skipped");
         yield return "PASS: update versions, stable/beta channels, missing packages and foreign download addresses";
 
         string folder=Path.Combine(Path.GetTempPath(),"QuietMetrics-update-"+Guid.NewGuid().ToString("N")),target=Path.Combine(folder,Updater.Executable);

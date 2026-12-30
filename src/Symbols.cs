@@ -20,6 +20,7 @@ internal static class Symbols {
         {"gpu","M2 17h18a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H2 M2 21V3 M7 17v3a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-3 M14.0,11.0 A2.0,2.0 0 1 0 18.0,11.0 A2.0,2.0 0 1 0 14.0,11.0 Z M6.0,11.0 A2.0,2.0 0 1 0 10.0,11.0 A2.0,2.0 0 1 0 6.0,11.0 Z"},
         {"temperature","M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0"},
         {"gputemp","M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0"},
+        {"cputemp","M12 20v2 M12 2v2 M17 20v2 M17 2v2 M2 12h2 M2 17h2 M2 7h2 M20 12h2 M20 17h2 M20 7h2 M7 20v2 M7 2v2 M6.0,4.0 H18.0 Q20.0,4.0 20.0,6.0 V18.0 Q20.0,20.0 18.0,20.0 H6.0 Q4.0,20.0 4.0,18.0 V6.0 Q4.0,4.0 6.0,4.0 Z M12 7.5v5 M10.2,14.5 A1.8,1.8 0 1 0 13.8,14.5 A1.8,1.8 0 1 0 10.2,14.5 Z"},
         {"settings","M10 5H3 M12 19H3 M14 3v4 M16 17v4 M21 12h-9 M21 19h-5 M21 5h-7 M8 10v4 M8 12H3"}
     };
     static readonly Dictionary<string,GraphicsPath> Cache=new Dictionary<string,GraphicsPath>();

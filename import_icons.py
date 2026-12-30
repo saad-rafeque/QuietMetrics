@@ -8,7 +8,7 @@ root = Path(__file__).parent
 mapping = dict(cpu='cpu', ram='memory-stick', page='layers', disk='hard-drive',
                read='arrow-down-to-line', write='arrow-up-from-line', used='chart-pie',
                free='circle-check', up='arrow-up', down='arrow-down', gpu='gpu',
-               temperature='thermometer', gputemp='thermometer', settings='sliders-horizontal')
+               temperature='thermometer', gputemp='thermometer', cputemp='cpu-temperature', settings='sliders-horizontal')
 def geometry(name):
     parts = []
     for el in ET.parse(root / 'assets' / 'icons' / (name + '.svg')).getroot():

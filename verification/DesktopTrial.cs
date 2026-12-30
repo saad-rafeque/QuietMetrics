@@ -101,6 +101,29 @@ internal static class DesktopTrial {
         Press(window,"Metrics");Press(window,"Network upload");Press(window,"Network download");Watch("ui-cpu-ram-only",900);Press(window,"GPU utilization");Press(window,"GPU temperature");Watch("ui-cpu-ram-gpu",900);Press(window,"RAM usage");Press(window,"GPU temperature");Watch("ui-cpu-gpu",900);Press(window,"RAM usage");Press(window,"Network upload");Press(window,"Network download");Press(window,"GPU temperature");Watch("ui-six",900);
         Press(window,"Layout");Choose(window,"Taskbar alignment",0);Slide(window,"Move left / right",60);Watch("ui-final",900);Press(window,"Save changes");Watch("saved",1500);var kept=At();Stop();Start(null);Watch("restarted",2500);Require(At()==kept,"saved settings give the same strip after a restart");Console.WriteLine("JSON "+File.ReadAllText(settings));Stop();
     }
+    static AutomationElement Top(string name,int ms){var clock=Stopwatch.StartNew();do{try{var e=AutomationElement.RootElement.FindFirst(TreeScope.Children,new PropertyCondition(AutomationElement.NameProperty,name));if(e!=null)return e;}catch{}Thread.Sleep(100);}while(clock.ElapsedMilliseconds<ms);return null;}
+    static string Words(AutomationElement e){var all=new List<string>();foreach(AutomationElement t in e.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text)))all.Add(t.Current.Name);return string.Join(" / ",all);}
+    static string Version(){return FileVersionInfo.GetVersionInfo(exe).ProductVersion;}
+    // The app given here is an older version, so GitHub has a newer one.
+    static void Update(){
+        string before=Version();var pad=Process.Start("notepad.exe");Thread.Sleep(2000);SetForegroundWindow(pad.MainWindowHandle);Thread.Sleep(300);IntPtr typing=GetForegroundWindow();Start("{}");
+        var notice=Top("QuietMetrics · Notice",60000);Shot("update-notice",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Require(notice!=null,"a new version announces itself without being asked");if(notice==null){Stop();return;}
+        Console.WriteLine("NOTICE "+Words(notice)+" at "+notice.Current.BoundingRectangle);Require(GetForegroundWindow()==typing,"the notice does not take the keyboard from another app");
+        var box=notice.Current.BoundingRectangle;Require(System.Windows.Forms.Screen.PrimaryScreen.WorkingArea.Contains(new Rectangle((int)box.X,(int)box.Y,(int)box.Width,(int)box.Height)),"the notice stays clear of the taskbar");Thread.Sleep(15000);Require(Top("QuietMetrics · Notice",500)!=null,"the notice waits for an answer");
+        Press(notice,"Later");Require(Top("QuietMetrics · Notice",500)==null,"Later closes the notice");
+        using(Process.Start(new ProcessStartInfo(exe){UseShellExecute=false})){}var dash=Top("QuietMetrics",5000);Thread.Sleep(1500);Shot("update-dashboard",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Require(dash!=null&&Find(dash,"Install update")!=null,"the dashboard keeps offering the update");
+        Press(dash,"Install update");var clock=Stopwatch.StartNew();while(Version()==before&&clock.ElapsedMilliseconds<60000)Thread.Sleep(200);Require(Version()!=before,"one click installs "+Version()+" over "+before);
+        Thread.Sleep(6000);Shot("update-done",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Require(Process.GetProcessesByName("QuietMetrics").Length==1&&Strip()!=IntPtr.Zero,"the new version is running");try{pad.Kill();}catch{}Stop();
+    }
+    static void Cpu(){
+        Start("{}");var b=Box(Strip());Click(b.X+b.Width/2,b.Y+b.Height/2,true);Thread.Sleep(900);Press(AutomationElement.RootElement,"Settings…");var window=Find(AutomationElement.RootElement,"QuietMetrics · Settings");Press(window,"Behavior");Shot("cpu-settings",System.Windows.Forms.Screen.PrimaryScreen.Bounds);
+        ((InvokePattern)Find(window,"Turn on CPU temperature").GetCurrentPattern(InvokePattern.Pattern)).Invoke();var ask=Find(AutomationElement.RootElement,"Turn on CPU temperature?");Require(ask!=null,"the setup explains itself first");Shot("cpu-question",System.Windows.Forms.Screen.PrimaryScreen.Bounds);
+        Press(ask,"OK");string words="";var clock=Stopwatch.StartNew();while(clock.ElapsedMilliseconds<150000){var n=Top("QuietMetrics · Notice",1000);if(n!=null){try{words=Words(n);}catch{}if(!words.Contains("Turning on")&&words.Length>0)break;}}
+        Shot("cpu-result",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Console.WriteLine("RESULT after "+clock.ElapsedMilliseconds+" ms: "+words);bool on=words.Contains("temperature is on");
+        Require(on||words.Contains("gives no CPU temperature")||words.Contains("Not supported"),"the setup ends with a clear answer");
+        bool service=System.ServiceProcess.ServiceController.GetServices().Any(x=>x.ServiceName=="QuietMetricsCpu");string files=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"QuietMetrics");
+        Require(service==on&&Directory.Exists(files)==on,on?"the service is installed":"a computer without a sensor is left clean");Stop();
+    }
     static string Text(IntPtr h){var s=new StringBuilder(300);GetWindowText(h,s,300);return s.ToString();}
     static string Class(IntPtr h){var s=new StringBuilder(300);GetClassName(h,s,300);return s.ToString();}
     static Rectangle Box(IntPtr h){Rect r;return GetWindowRect(h,out r)?r.Box:Rectangle.Empty;}
@@ -135,7 +158,7 @@ internal static class DesktopTrial {
         Shot("screen",System.Windows.Forms.Screen.PrimaryScreen.Bounds);if(bar==IntPtr.Zero){Console.WriteLine("NO TASKBAR");return 0;}
         Taskbar(bar);
         Resolution(1920,1080);string part=args[2];
-        if(part=="dynamic")Dynamic();else if(part=="settings")SettingsRun();
+        if(part=="dynamic")Dynamic();else if(part=="settings")SettingsRun();else if(part=="update")Update();else if(part=="cpu")Cpu();
         else{var cases=File.ReadAllLines(args[1]).Where(x=>x.Contains("|")).ToArray();foreach(var line in cases){int cut=line.IndexOf('|');Case(line.Substring(0,cut).Trim(),line.Substring(cut+1).Trim());}
             Resolution(1366,768);foreach(var line in cases){int cut=line.IndexOf('|');Case(line.Substring(0,cut).Trim()+"-small",line.Substring(cut+1).Trim());}Resolution(1920,1080);
             foreach(int scale in new[]{125,150,200}){Scale(scale);foreach(var line in cases.Where(x=>x.StartsWith("default")||x.StartsWith("big-text"))){int cut=line.IndexOf('|');Case(line.Substring(0,cut).Trim()+"-"+scale,line.Substring(cut+1).Trim());}}}

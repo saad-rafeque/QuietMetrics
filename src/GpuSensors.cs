@@ -49,7 +49,7 @@ internal static class GpuVendor {
     internal static bool Has(string text,string part){return text.IndexOf(part,StringComparison.OrdinalIgnoreCase)>=0;}
 }
 
-// Readings from an already-running LibreHardwareMonitor/OpenHardwareMonitor.
+// Readings from an already-running hardware monitor.
 internal static class SensorProvider {
     // Providers publish limits and distances as "Temperature" sensors too.
     // "Core #1 Distance to TjMax" rises as the CPU cools, so it is not a reading.
