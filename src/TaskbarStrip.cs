@@ -95,7 +95,7 @@ internal sealed class TaskbarForm : Form {
         int availableHeight=vertical?gaps.Max(x=>x.Height):actual.Height;
         if(drawing==null||!ReferenceEquals(lastPreferences,p)||Math.Abs(lastScale-space.Scale)>.01||lastHeight!=availableHeight){if(drawing!=null)drawing.Dispose();drawing=new StripDrawing(p,space.Scale,availableHeight);lastPreferences=p;lastScale=space.Scale;lastHeight=availableHeight;rendered=null;}
         int wantedWidth=drawing.WantedWidth,wantedHeight=(int)Math.Ceiling(drawing.Plan.Height+2*drawing.Padding);
-        Rectangle target;if(!vertical)target=StripPlacement.Place(gaps,actual,new Size(wantedWidth,wantedHeight),drawing.SmallestWidth,drawing.WidthWithin,p.Alignment,p.Offset,p.VerticalOffset);else{
+        Rectangle target;if(!vertical)target=StripPlacement.Place(gaps,actual,new Size(wantedWidth,Math.Min(wantedHeight,actual.Height)),drawing.SmallestWidth,drawing.WidthWithin,p.Alignment,p.Offset,p.VerticalOffset);else{
         Rectangle gap=gaps.LastOrDefault(x=>x.Width>=wantedWidth&&x.Height>=wantedHeight);if(gap.IsEmpty)gap=gaps.OrderByDescending(x=>x.Width*x.Height).First();
         int width=Math.Min(wantedWidth,gap.Width),height=Math.Min(wantedHeight,gap.Height);
         int left=p.Alignment=="left"?gap.Left:p.Alignment=="center"?gap.Left+(gap.Width-width)/2:gap.Right-width;
