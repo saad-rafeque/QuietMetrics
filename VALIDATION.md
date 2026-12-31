@@ -1,6 +1,6 @@
 # Validation record
 
-This page records what has been checked for QuietMetrics 1.2.0, and what has not. For each release, `BUILD.txt` in the Windows archives records the executable's version, SHA-256 and test results.
+This page records what has been checked for QuietMetrics 1.2.1, and what has not. For each release, `BUILD.txt` in the Windows archives records the executable's version, SHA-256 and test results.
 
 ## Summary
 
@@ -13,7 +13,7 @@ This page records what has been checked for QuietMetrics 1.2.0, and what has not
 | Update from 1.2.0-beta.2 to the published release on Linux | Passed in a GNOME 46 session without a screen, not on a physical computer |
 | GPU temperature on Linux with physical NVIDIA cards | Checked on one computer |
 | GPU temperature on Linux with a physical AMD card | **Not tested** |
-| Everyday use on a physical Windows PC | Confirmed working by the maintainer. Hardware models and temperature comparisons were not recorded |
+| Everyday use on a physical Windows PC | Version 1.2.0 confirmed working by the maintainer. Hardware models and temperature comparisons were not recorded |
 | Several screens, vertical taskbars, physical sleep and hibernation | **Not tested** |
 
 ## Automated tests on Windows
@@ -48,7 +48,7 @@ The [Linux tests](https://github.com/saad-rafeque/QuietMetrics/blob/main/linux/t
 
 ## Measurements from version 1.1.0
 
-These were recorded on one Windows 11 computer with a 1920 × 1080 display at 125% scale. They have not been repeated for 1.2.0.
+These were recorded on one Windows 11 computer with a 1920 × 1080 display at 125% scale. They have not been repeated since.
 
 - An eight-interval comparison of the CPU and RAM sampler against independent Windows PDH counters measured maximum differences of 0.453 and 0.00157 percentage points respectively. It did not compare all metrics. See the source package's verification/CounterComparison.cs to repeat the measurement.
 - In a 22-second local observation of the running release with the panels closed, total-machine CPU averaged 0.444%, working set was 60.6 MiB and private memory was 40.0 MiB. These depend on machine, shell activity and enabled metrics.
