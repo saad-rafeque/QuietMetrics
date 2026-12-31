@@ -33,7 +33,7 @@ internal static class AuditChecks {
                 var sample=new Snapshot{Status="Live",NetworkState=NetworkReadingState.Live,Cpu=percent,Ram=percent,Page=percent,Gpu=percent,GpuTemp=Math.Min(150,value),Disk=percent,Read=value,Write=value,Up=value,Down=value,StorageTotal=value*2,StorageFree=value};
                 foreach(var cell in drawing.Plan.Cells){
                     string text=(labels?Catalog.ShortName(cell.Id)+" ":"")+Catalog.StripValue(cell.Id,sample,p);
-                    float needed=g.MeasureString(text,drawing.Font,int.MaxValue,StringFormat.GenericTypographic).Width,room=cell.Bounds.Width-drawing.IconSize-drawing.TextGap;
+                    float needed=drawing.TextWidth(g,cell.Id,Catalog.StripValue(cell.Id,sample,p),p),room=cell.Bounds.Width-drawing.IconSize-drawing.TextGap;
                     Require(needed<=room,"'"+text+"' needs "+needed.ToString("0.0")+" px but only "+room.ToString("0.0")+" px are reserved");
                 }
             }

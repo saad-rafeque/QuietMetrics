@@ -18,7 +18,8 @@ internal class GlassWindow : Window,IDisposable {
     protected GlassWindow(){
         WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;Background=Brushes.Transparent;FontFamily=new FontFamily("Segoe UI");FontSize=13;
         Icon=AppBrand.WpfIcon;
-        UseLayoutRounding=true;SnapsToDevicePixels=true;ShowInTaskbar=true;
+        // Display mode places small text on whole pixels, so it is not blurred.
+        TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);UseLayoutRounding=true;SnapsToDevicePixels=true;ShowInTaskbar=true;
         Resources=(ResourceDictionary)XamlReader.Parse(Styles.Replace("ANIMATION_DURATION",SystemParameters.ClientAreaAnimation?"0:0:0.16":"0:0:0"));SetResourceReference(ForegroundProperty,"Text");Content=Surface;
         SourceInitialized+=delegate{ReTheme();};Closed+=delegate{IsDisposed=true;};
         // Bubbling, so an open drop-down consumes Escape before the window closes.
@@ -46,7 +47,7 @@ internal class GlassWindow : Window,IDisposable {
     protected Grid Header(string title,string subtitle){
         var header=new Grid{Margin=new Thickness(0,0,0,24),Background=Brushes.Transparent};header.ColumnDefinitions.Add(new ColumnDefinition());header.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         var labels=new StackPanel();labels.Children.Add(Glass.Text(title,24,true));labels.Children.Add(Glass.Text(subtitle,12,false,true,new Thickness(0,5,0,0)));header.Children.Add(labels);
-        var close=Glass.Button("×",delegate{Close();});close.Width=30;close.Height=30;close.Padding=new Thickness(0);close.FontSize=20;close.VerticalAlignment=VerticalAlignment.Top;Grid.SetColumn(close,1);header.Children.Add(close);
+        var close=Glass.IconButton("close","Close",delegate{Close();});close.VerticalAlignment=VerticalAlignment.Top;Grid.SetColumn(close,1);header.Children.Add(close);
         header.MouseLeftButtonDown+=delegate(object s,MouseButtonEventArgs e){if(e.OriginalSource is TextBlock || e.OriginalSource==header){DragMove();e.Handled=true;}};return header;
     }
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e){base.OnClosing(e);if(disposing)e.Cancel=false;}
@@ -148,9 +149,10 @@ internal static class Glass {
     public static void Entrance(FrameworkElement element){if(!element.IsVisible||!SystemParameters.ClientAreaAnimation)return;var motion=new TranslateTransform();element.RenderTransform=motion;var ease=new CubicEase{EasingMode=EasingMode.EaseOut};motion.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(8,0,TimeSpan.FromMilliseconds(220)){EasingFunction=ease});element.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(180)));}
     public static Color Color(string hex){return (Color)ColorConverter.ConvertFromString(hex);}
     public static SolidColorBrush Brush(string hex){var b=new SolidColorBrush(Color(hex));b.Freeze();return b;}
-    public static TextBlock Text(string text,double size=13,bool bold=false,bool muted=false,Thickness? margin=null){var t=new TextBlock{Text=text,FontSize=size,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,TextTrimming=TextTrimming.CharacterEllipsis,Margin=margin??new Thickness(0)};t.SetResourceReference(TextBlock.ForegroundProperty,muted?"Muted":"Text");return t;}
-    public static Button Button(string title,Action action){var b=new Button{Content=title};System.Windows.Automation.AutomationProperties.SetName(b,title=="×"?"Close":title);b.Click+=delegate{action();};return b;}
-    public static System.Windows.Shapes.Path Icon(string id,double size=18){var p=new System.Windows.Shapes.Path{Data=Geometry.Parse(Symbols.Paths[id]),Width=size,Height=size,Stretch=Stretch.Uniform,StrokeThickness=1.7,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round};p.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"Muted");return p;}
+    public static TextBlock Text(string text,double size=13,bool bold=false,bool muted=false,Thickness? margin=null){var t=new TextBlock{Text=text,FontSize=size,FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,TextTrimming=TextTrimming.CharacterEllipsis,Margin=margin??new Thickness(0)};if(size>=18)TextOptions.SetTextFormattingMode(t,TextFormattingMode.Ideal);t.SetResourceReference(TextBlock.ForegroundProperty,muted?"Muted":"Text");return t;}
+    public static Button Button(string title,Action action){var b=new Button{Content=title};System.Windows.Automation.AutomationProperties.SetName(b,title);b.Click+=delegate{action();};return b;}
+    public static Button IconButton(string id,string name,Action action){var b=Button(name,action);var icon=Icon(id,16);icon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,"Text");b.Content=icon;b.Width=32;b.Height=32;b.Padding=new Thickness(0);return b;}
+    public static System.Windows.Shapes.Path Icon(string id,double size=18){var data=Geometry.Parse(Symbols.Paths[id]).Clone();data.Transform=new ScaleTransform(size/24,size/24);var p=new System.Windows.Shapes.Path{Data=data,Width=size,Height=size};p.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,"Muted");return p;}
     public static Border Card(UIElement child,Thickness? margin=null){var b=new Border{Child=child,CornerRadius=new CornerRadius(12),BorderThickness=new Thickness(1),Padding=new Thickness(16),Margin=margin??new Thickness(0)};b.SetResourceReference(Border.BackgroundProperty,"Card");b.SetResourceReference(Border.BorderBrushProperty,"Line");return b;}
     public static Grid Pair(UIElement left,UIElement right){var g=new Grid();g.ColumnDefinitions.Add(new ColumnDefinition());g.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});g.Children.Add(left);Grid.SetColumn(right,1);g.Children.Add(right);return g;}
 }
