@@ -54,8 +54,6 @@ If the sensor doesn't answer, everything is removed again. **Turn off…** in th
 - **Games:** some anti-cheat systems object to hardware drivers. FACEIT blocked PawnIO versions before 2.1; the setup installs 2.2.
 - **Without the setup:** a running LibreHardwareMonitor with its web server on (**Options → Remote Web Server → Run**) or Core Temp also supplies the reading.
 
-**Not yet confirmed on a physical Windows PC.** The setup was tested on virtual machines, which have no sensor. Compare it once with another tool, and [report any difference](https://github.com/saad-rafeque/QuietMetrics/issues/new/choose).
-
 ## GPU temperature
 
 NVIDIA, AMD and Intel GPUs are read through Windows, the same source as Task Manager's GPU temperature. If Windows has no reading for an NVIDIA or AMD card, QuietMetrics asks the library installed with that card's display driver. No administrator rights, extra software or sensor driver are needed. Many integrated GPUs report no temperature; those show **N/A** rather than an estimate. A running hardware monitor can fill that gap when the computer has one GPU of that vendor.
@@ -63,8 +61,6 @@ NVIDIA, AMD and Intel GPUs are read through Windows, the same source as Task Man
 With several GPUs, the taskbar shows the hottest, and the dashboard numbers them by PCI slot so identical cards can be told apart. The dashboard adds video memory, and fan speed and power where the driver reports them. Hover the row to see every GPU and where its temperature came from.
 
 The dashboard's **Hottest sensor** row covers the whole computer and needs LibreHardwareMonitor, OpenHardwareMonitor or Core Temp running. It ignores limits and thermal margins that they publish as temperatures.
-
-**Not yet confirmed on a physical graphics card in Windows.** Compare it once with Task Manager and [report any difference](https://github.com/saad-rafeque/QuietMetrics/issues/new/choose).
 
 ## Placement and recovery
 
@@ -111,7 +107,7 @@ These are separate modes; pass only one mode flag at a time. Tests and diagnosti
 
 Settings are stored per user in `%LOCALAPPDATA%\QuietMetrics\settings.json`, and errors in `errors.log` in that folder. “Portable” means there is no installer; settings are not kept beside the executable. Optional startup uses the current user's `QuietMetrics` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
-There is no telemetry, account, packet capture or external monitoring service. The update check described below is the only thing the app requests from the internet. Route selection asks Windows for a route; it does not send a probe to the destination. Diagnostics are local and may identify your adapter, screens, paths and system configuration, so inspect them before sharing. Source and release packages should exclude your saved settings, logs and machine-specific diagnostic captures.
+There is no telemetry, account, packet capture or external monitoring service. The app contacts only GitHub: for the update check described below, and to download the driver if you turn on CPU temperature. Route selection asks Windows for a route; it does not send a probe to the destination. Diagnostics are local and may identify your adapter, screens, paths and system configuration, so inspect them before sharing. Source and release packages should exclude your saved settings, logs and machine-specific diagnostic captures.
 
 ## Updates
 

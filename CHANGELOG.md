@@ -20,11 +20,6 @@ Notable changes in each version. The files and full notes are on the [releases p
 - Panels ignored the scale of each screen, and long values were cut off.
 - Readings could reset without cause, and disk activity could drop out.
 
-### Pre-releases
-
-- [1.2.0-beta.2](https://github.com/saad-rafeque/QuietMetrics/releases/tag/v1.2.0-beta.2) (2026-12-30)
-- [1.2.0-beta.1](https://github.com/saad-rafeque/QuietMetrics/releases/tag/v1.2.0-beta.1) (2026-12-30)
-
 ## [1.1.1](https://github.com/saad-rafeque/QuietMetrics/releases/tag/v1.1.1) (2026-12-03)
 
 First public release, for Windows.

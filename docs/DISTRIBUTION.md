@@ -16,7 +16,6 @@ LUCIDE-LICENSE
 PAWNIO-MODULES.md
 PAWNIO-MODULES-LICENSE.txt
 docs/*.md
-docs/images/*.png
 ```
 
 **QuietMetrics-source.zip** is the editable Windows project. It contains:
@@ -38,7 +37,6 @@ assets/pawnio/*
 verification/*.cs
 verification/FakeDrivers.c
 docs/*.md
-docs/images/*.png
 CONTRIBUTING.md
 CODE_OF_CONDUCT.md
 CHANGELOG.md
@@ -49,7 +47,7 @@ The source package does not require the portable package to compile. Build outpu
 
 **QuietMetrics-linux.zip** is the GNOME extension, built by `linux/package.sh`.
 
-The dashboard preview uses sample readings. The taskbar picture comes from an automated test computer. User settings, error logs, diagnostic JSON and desktop captures are excluded from release packages.
+The pictures in the README show the real apps with sample values. They load from GitHub and are not part of the archives. User settings, error logs, diagnostic JSON and desktop captures are excluded from release packages.
 
 ## Create a release
 

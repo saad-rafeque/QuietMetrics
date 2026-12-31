@@ -31,7 +31,7 @@ internal static class CollisionChecks {
         results.Add("PASS: foreign overlay filtering, own-window exclusion and layout event selection");
 
         var child=new CollisionWindow{Handle=new IntPtr(88),Process=20,Class="#32770",Bounds=new Rectangle(1285,1030,106,40)};
-        Require(CollisionGeometry.IsEmbeddedObstacle(child,10),"A TrafficMonitor-style embedded dialog must be reserved even without topmost style or a top-level handle.");
+        Require(CollisionGeometry.IsEmbeddedObstacle(child,10),"An embedded dialog of another meter must be reserved even without topmost style or a top-level handle.");
         child.Process=10;Require(!CollisionGeometry.IsEmbeddedObstacle(child,10),"Our own embedded windows must remain excluded.");
         child.Process=20;child.Class="Windows.UI.Composition.DesktopWindowContentBridge";
         Require(!CollisionGeometry.IsEmbeddedObstacle(child,10),"A shell composition container is not fully occupied.");

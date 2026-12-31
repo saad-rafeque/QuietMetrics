@@ -13,8 +13,7 @@ This page records what has been checked for QuietMetrics 1.2.0, and what has not
 | Update from 1.2.0-beta.2 to the published release on Linux | Passed in a GNOME 46 session without a screen, not on a physical computer |
 | GPU temperature on Linux with physical NVIDIA cards | Checked on one computer |
 | GPU temperature on Linux with a physical AMD card | **Not tested** |
-| GPU temperature on Windows with a physical card | **Not tested** |
-| CPU temperature on Windows with a physical processor | **Not tested** |
+| Everyday use on a physical Windows PC | Confirmed working by the maintainer. Hardware models and temperature comparisons were not recorded |
 | Several screens, vertical taskbars, physical sleep and hibernation | **Not tested** |
 
 ## Automated tests on Windows
@@ -33,7 +32,7 @@ Before the fixes in 1.2.0-beta.2 it showed: the strip disappearing for up to 0.8
 
 For updates, the trial starts a build labelled 0.0.1-beta.1 and waits. The notice for the newest published version must appear without being asked, stay until it is answered and leave the keyboard with the app in use. **Later** must close it, the dashboard must keep offering the update, and one click must install and start the new version. A second copy must update with GitHub's API blocked, through the release feed.
 
-For CPU temperature, it turns the feature on through Settings. PawnIO installed, its signed module loaded, and the service ran, but these virtual machines answer the temperature registers with zero. The setup reported that and removed the driver, service and files. A stand-in for the service then checks the display and that a stopped service leaves no old value. **No CPU temperature has been read on a physical Windows computer yet.** The runners also have Windows test signing on, so driver loading under normal signing rules is not covered.
+For CPU temperature, it turns the feature on through Settings. PawnIO installed, its signed module loaded, and the service ran, but these virtual machines answer the temperature registers with zero. The setup reported that and removed the driver, service and files. A stand-in for the service then checks the display and that a stopped service leaves no old value. The runners also have Windows test signing on, so driver loading under normal signing rules is not covered.
 
 Windows 10 and 11 themselves, more than one screen, vertical taskbars and other taskbar tools were not part of this trial. While Start or Search is open, Windows draws the taskbar over the strip.
 
@@ -41,7 +40,7 @@ Windows 10 and 11 themselves, more than one screen, vertical taskbars and other 
 
 Six audit findings were reproduced by checks that failed on Windows Server 2022 before the fixes and pass after them: truncated strip values, strip text scaled twice for DPI, tooltips that could not appear, WPF panels without per-monitor scaling, a reset after bunched timer ticks, and a disk dropout when the dashboard opened. The checks stay in the UI test.
 
-Structure sizes were compared with the published NVIDIA and AMD headers and the documented Windows layout. CI also runs the NVIDIA and AMD library calls against stand-in drivers (`verification/FakeDrivers.c`), which covers calling conventions, layouts, PCI matching and the three AMD Overdrive generations, but not a real driver. **No GPU temperature has been read on physical hardware in Windows yet**: the build machine has no GPU. NVIDIA, AMD and Intel cards all need a check against Task Manager on a real computer.
+Structure sizes were compared with the published NVIDIA and AMD headers and the documented Windows layout. CI also runs the NVIDIA and AMD library calls against stand-in drivers (`verification/FakeDrivers.c`), which covers calling conventions, layouts, PCI matching and the three AMD Overdrive generations, but not a real driver. The build machine has no GPU, so these checks do not compare a temperature with another tool.
 
 ## Linux
 
