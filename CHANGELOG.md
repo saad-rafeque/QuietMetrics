@@ -4,6 +4,10 @@ Notable changes in each version. The files and full notes are on the [releases p
 
 ## [1.2.1](https://github.com/saad-rafeque/QuietMetrics/releases/tag/v1.2.1) (2026-12-31)
 
+### Added
+
+- **Check for updates** button in the Windows dashboard and settings. It checks right away and turns into an install button when there is a newer version.
+
 ### Changed on Windows
 
 - New Material icons on the taskbar, dashboard and settings, the same family as on Linux.

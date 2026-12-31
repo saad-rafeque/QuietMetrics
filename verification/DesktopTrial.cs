@@ -89,6 +89,7 @@ internal static class DesktopTrial {
     static void SettingsRun(){
         Start("{}");Watch("before",1500);var b=Box(Strip());Click(b.X+b.Width/2,b.Y+b.Height/2,true);Thread.Sleep(900);Shot("menu",System.Windows.Forms.Screen.PrimaryScreen.Bounds);
         Press(AutomationElement.RootElement,"Settings…");var window=Find(AutomationElement.RootElement,"QuietMetrics · Settings");if(window==null){Stop();return;}
+        Press(window,"Behavior");Press(window,"Check now");Require(Find(window,"Up to date",60000)!=null,"the settings button reports that this version is the newest");Shot("settings-update",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Press(window,"Appearance");
         Shot("settings-open",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Press(window,"Layout");
         var seen=new Dictionary<string,Rectangle>();foreach(string align in new[]{"0 left","1 center","2 right"}){Choose(window,"Taskbar alignment",align[0]-'0');Watch("ui-align-"+align.Substring(2),900);seen[align.Substring(2)]=At();}
         Require(seen["left"].Left<seen["center"].Left&&seen["center"].Left<seen["right"].Left&&seen["right"].Right>Tray().Left-20,"left, center and right are three places in that order");
@@ -111,6 +112,9 @@ internal static class DesktopTrial {
     static string Version(){return FileVersionInfo.GetVersionInfo(exe).ProductVersion;}
     // The app given here is an older version, so GitHub has a newer one.
     static void Update(){
+        // The button works even with automatic checks turned off.
+        Start("{\"CheckForUpdates\":false}");using(Process.Start(new ProcessStartInfo(exe){UseShellExecute=false})){}var panel=Top("QuietMetrics",5000);Press(panel,"Check for updates");
+        Require(Find(panel,"Install update",60000)!=null,"the dashboard button finds the new version and offers to install it");Shot("update-button",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Require(Top("QuietMetrics · Notice",1500)==null,"the button answers in place");Stop();
         string before=Version();var pad=Process.Start("notepad.exe");Thread.Sleep(2000);SetForegroundWindow(pad.MainWindowHandle);Thread.Sleep(300);IntPtr typing=GetForegroundWindow();Start("{}");
         var notice=Top("QuietMetrics · Notice",60000);Shot("update-notice",System.Windows.Forms.Screen.PrimaryScreen.Bounds);Require(notice!=null,"a new version announces itself without being asked");if(notice==null){Stop();return;}
         Console.WriteLine("NOTICE "+Words(notice)+" at "+notice.Current.BoundingRectangle);Require(GetForegroundWindow()==typing,"the notice does not take the keyboard from another app");

@@ -111,7 +111,7 @@ There is no telemetry, account, packet capture or external monitoring service. T
 
 ## Updates
 
-QuietMetrics asks GitHub for a newer release shortly after it starts and then every six hours, and shows a notice when there is one. Click it, or choose **Install update** in the tray menu, to install. The app downloads the release over HTTPS, compares it with the published SHA-256 checksum, replaces its own executable and restarts. Nothing installs without your click. Turn the check off in **Settings → Behavior**. A beta copy is also offered later betas; a stable copy is not.
+QuietMetrics asks GitHub for a newer release shortly after it starts and then every six hours, and shows a notice when there is one. Click it, or choose **Install update** in the tray menu, to install. The app downloads the release over HTTPS, compares it with the published SHA-256 checksum, replaces its own executable and restarts. Nothing installs without your click. To check right away, press **Check for updates** in the dashboard or **Check now** in **Settings → Behavior**; the same button then installs a newer version. Turn the automatic check off in **Settings → Behavior**. A beta copy is also offered later betas; a stable copy is not.
 
 To update by hand, exit QuietMetrics before replacing the executable. Keep the folder path stable if startup is enabled. If you move the folder, disable and re-enable startup after launching from the new path.
 

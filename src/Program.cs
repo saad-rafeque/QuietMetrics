@@ -60,6 +60,14 @@ internal sealed class MonitorContext : ApplicationContext {
     readonly bool testing;
     ReleaseInfo availableUpdate;Notice notice;long nextUpdateCheck=Native.Now+15000,nextReminder;int updateBusy;
     internal ReleaseInfo AvailableUpdate {get{return availableUpdate;}}
+    internal UpdateState UpdateState {get;private set;}
+    internal string UpdateError {get;private set;}
+    internal event Action UpdateChanged;
+    long updateStateEnds=long.MaxValue;bool askedInMenu,askedInPanel;
+    // An answer shows for a while, then the button offers the next check.
+    internal void ShowUpdateState(UpdateState state,ReleaseInfo found){
+        availableUpdate=found;UpdateState=state;updateStateEnds=state==UpdateState.Current||state==UpdateState.Failed?Native.Now+10000:long.MaxValue;var changed=UpdateChanged;if(changed!=null)changed();
+    }
     public MonitorContext(bool background,bool testing=false,bool updated=false) {
         this.testing=testing;
         this.background=background;Theme.Read();Preferences=Config.Load();Preferences.StartWithWindows=Config.StartupEnabled();
@@ -85,7 +93,7 @@ internal sealed class MonitorContext : ApplicationContext {
         if(quit.WaitOne(0)){ExitThread();return;}
         if(Interlocked.Exchange(ref refreshDesktop,0)!=0){History.Clear();locator.RequestRefresh();if(dashboard!=null&&dashboard.Visible)dashboard.PlaceNear(null);}
         if(suspended||locked){foreach(var bar in bars)bar.Hide();uiTimer.Interval=1000;return;}
-        uiTimer.Interval=250;if(Preferences.CheckForUpdates&&Native.Now>=nextUpdateCheck)CheckForUpdate(false);
+        uiTimer.Interval=250;if(Native.Now>=updateStateEnds)ShowUpdateState(UpdateState.Idle,availableUpdate);if(Preferences.CheckForUpdates&&Native.Now>=nextUpdateCheck)CheckForUpdate();
         if(availableUpdate!=null&&Preferences.CheckForUpdates&&Native.Now>=nextReminder)OfferUpdate();
         locator.AllowFullscreen=!Preferences.HideFullscreen;
         if(first){first=false;if(!background)ShowDashboard(null);}
@@ -103,7 +111,7 @@ internal sealed class MonitorContext : ApplicationContext {
         if(newSample||!fresh){string title="QuietMetrics · CPU "+Catalog.Value("cpu",Latest,Preferences)+" · RAM "+Catalog.Value("ram",Latest,Preferences);if(tray.Text!=title)tray.Text=title;}
     }
     internal ContextMenuStrip MakeMenu(){
-        var menu=new ContextMenuStrip();menu.Items.Add("Open dashboard",null,delegate{ShowDashboard(null);});menu.Items.Add("Settings…",null,delegate{ShowSettings();});menu.Items.Add("Task Manager",null,delegate{OpenTaskManager();});var update=menu.Items.Add("Check for updates",null,delegate{if(availableUpdate!=null)InstallUpdate();else CheckForUpdate(true);});menu.Opening+=delegate{update.Text=availableUpdate==null?"Check for updates":"Install update "+availableUpdate.Version+"";};menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Exit QuietMetrics",null,delegate{ExitThread();});return menu;
+        var menu=new ContextMenuStrip();menu.Items.Add("Open dashboard",null,delegate{ShowDashboard(null);});menu.Items.Add("Settings…",null,delegate{ShowSettings();});menu.Items.Add("Task Manager",null,delegate{OpenTaskManager();});var update=menu.Items.Add("Check for updates",null,delegate{if(availableUpdate!=null)InstallUpdate();else{askedInMenu=true;CheckForUpdate();}});menu.Opening+=delegate{update.Text=availableUpdate==null?"Check for updates":"Install update "+availableUpdate.Version+"";};menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Exit QuietMetrics",null,delegate{ExitThread();});return menu;
     }
     void Tell(string title,string text,string action,Action accept,Action dismiss,int seconds){
         if(closing||testing)return;if(notice!=null&&!notice.IsDisposed)notice.Dispose();
@@ -117,9 +125,9 @@ internal sealed class MonitorContext : ApplicationContext {
         Tell("QuietMetrics "+release.Version+" is available","Installs in a few seconds and restarts QuietMetrics. Your settings are kept.","Install now",InstallUpdate,delegate{nextReminder=Native.Now+3*24*3600000L;},0);
     }
     // Network and disk work stays off the UI thread; results come back to it.
-    void UpdateWork(Func<Action> work,Action<Exception> failed){
-        if(testing||Interlocked.CompareExchange(ref updateBusy,1,0)!=0)return;
-        Background(work,failed,delegate{Interlocked.Exchange(ref updateBusy,0);});
+    bool UpdateWork(Func<Action> work,Action<Exception> failed){
+        if(testing||Interlocked.CompareExchange(ref updateBusy,1,0)!=0)return false;
+        Background(work,failed,delegate{Interlocked.Exchange(ref updateBusy,0);});return true;
     }
     void Background(Func<Action> work,Action<Exception> failed,Action done){
         ThreadPool.QueueUserWorkItem(delegate{
@@ -127,20 +135,26 @@ internal sealed class MonitorContext : ApplicationContext {
             try{dispatcher.BeginInvoke((Action)delegate{done();if(!closing)finish();});}catch(InvalidOperationException){}
         });
     }
-    void CheckForUpdate(bool asked){
+    // From the button in the dashboard or settings, which shows the answer itself.
+    internal void CheckNow(){if(testing||UpdateState==UpdateState.Installing)return;askedInPanel=true;ShowUpdateState(UpdateState.Checking,null);CheckForUpdate();}
+    // A request made while a check is already running gets that check's answer.
+    void CheckForUpdate(){
+        if(UpdateState==UpdateState.Installing){askedInMenu=askedInPanel=false;return;}
         nextUpdateCheck=Native.Now+6*3600000L;
         UpdateWork(()=>{var found=Updater.Check();return()=>{
-            bool fresh=found!=null&&(availableUpdate==null||found.Version.CompareTo(availableUpdate.Version)!=0);availableUpdate=found;if(fresh||found!=null&&asked)nextReminder=0;
-            if(found!=null&&asked)OfferUpdate();else if(asked)Notify("No update needed","QuietMetrics "+Updater.Current+" is the newest version.");if(dashboard!=null&&dashboard.Visible)dashboard.RefreshSample();
+            bool menu=askedInMenu,panel=askedInPanel;askedInMenu=askedInPanel=false;bool fresh=found!=null&&(availableUpdate==null||found.Version.CompareTo(availableUpdate.Version)!=0);
+            if(panel)nextReminder=Native.Now+3*24*3600000L;else if(fresh)nextReminder=0;
+            ShowUpdateState(panel&&found==null?UpdateState.Current:UpdateState.Idle,found);
+            if(menu&&found!=null)OfferUpdate();else if(menu)Notify("No update needed","QuietMetrics "+Updater.Current+" is the newest version.");
         };},
-            ex=>{nextUpdateCheck=Native.Now+3600000L;if(asked)Notify("Could not check for updates",ex.Message);});
+            ex=>{bool menu=askedInMenu,panel=askedInPanel;askedInMenu=askedInPanel=false;nextUpdateCheck=Native.Now+3600000L;UpdateError=ex.Message;if(panel)ShowUpdateState(UpdateState.Failed,availableUpdate);if(menu)Notify("Could not check for updates",ex.Message);});
     }
     internal void InstallUpdate(){
-        var release=availableUpdate;if(release==null)return;
+        var release=availableUpdate;if(release==null||testing||updateBusy!=0)return;ShowUpdateState(UpdateState.Installing,release);
         Tell("Installing "+release.Version+"…","Downloading from GitHub and checking the file.",null,null,null,60);
         string executable=Application.ExecutablePath;
         UpdateWork(()=>{Updater.Install(release,executable);return()=>{availableUpdate=null;int id;using(var current=Process.GetCurrentProcess())id=current.Id;Process.Start(new ProcessStartInfo(executable,"--background --after-update "+id){UseShellExecute=false}).Dispose();ExitThread();};},
-            ex=>{if(notice!=null)notice.Dispose();if(MessageBox.Show("The update was not installed. Your current version still works.\n\n"+ex.Message+"\n\nOpen the download page instead?","QuietMetrics update",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)OpenPage(Updater.ReleasesPage);});
+            ex=>{ShowUpdateState(UpdateState.Idle,release);if(notice!=null)notice.Dispose();if(MessageBox.Show("The update was not installed. Your current version still works.\n\n"+ex.Message+"\n\nOpen the download page instead?","QuietMetrics update",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)OpenPage(Updater.ReleasesPage);});
     }
     bool cpuBusy;
     // Offered when CPU temperature is wanted and nothing on this PC supplies it.

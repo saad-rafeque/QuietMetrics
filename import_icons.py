@@ -8,7 +8,8 @@ mapping = dict(cpu='memory', ram='memory_alt', page='swap_horiz', disk='hard_dri
                read='download', write='upload', used='pie_chart', free='check_circle',
                up='arrow_upward', down='arrow_downward', gpu='developer_board',
                temperature='device_thermostat', settings='settings', close='close',
-               left='arrow_back', right='arrow_forward', add='add', open='open_in_new')
+               left='arrow_back', right='arrow_forward', add='add', open='open_in_new',
+               refresh='refresh')
 # Material leaves a wide margin around each symbol. Trimming it lets the symbol
 # use more of the few pixels a taskbar row has. Units: 960 per icon.
 MARGIN = 50
