@@ -188,6 +188,33 @@ const blocked = new Updater({uuid, installed: '1.1.1', fetch: async url => {
     return new GLib.Bytes(new TextEncoder().encode(url.includes('v1.4.0') ? `${bad}  QuietMetrics-portable.zip\r\n` : `${good}  ${R.PACKAGE}\r\n`));
 }});
 equal((await blocked.check())?.name, '1.2.0', 'updates are found when the API refuses');
+// Checking on request: the button in the menu, with the daily check turned off
+const saved = {'last-update-check': 0, 'available-update': '', 'check-updates': false};
+const settings = {
+    get_boolean: key => saved[key], get_string: key => saved[key], get_int64: key => saved[key],
+    set_string: (key, value) => (saved[key] = value), set_int64: (key, value) => (saved[key] = value),
+};
+let requests = 0, answer = [release('v1.1.0')], offered = [];
+const asked = new Updater({settings, uuid, installed: '1.0.5', onUpdate: update => offered.push(update.name), onReady: () => {}, fetch: async () => {
+    requests++;
+    await wait(20);
+    if (!answer)
+        throw new Error('offline');
+    return new GLib.Bytes(new TextEncoder().encode(JSON.stringify(answer)));
+}});
+asked.start();
+await wait(50);
+const both = await Promise.all([asked.checkNow(), asked.checkNow()]);
+equal([both.map(update => update.name), requests], [['1.1.0', '1.1.0'], 1], 'two checks at once ask GitHub once');
+equal([R.restoreUpdate(saved['available-update'], '1.0.5')?.name, saved['last-update-check'] > 0, offered], ['1.1.0', true, []], 'a check on request is remembered');
+answer = [release('v1.0.5')];
+equal([await asked.checkNow(), saved['available-update']], [null, ''], 'up to date on request');
+answer = null;
+saved['last-update-check'] = 5;
+equal([await asked.checkNow().catch(e => e.message), saved['last-update-check']], ['offline', 5], 'a failed check is reported and does not count');
+answer = [release('v1.1.0')];
+equal((await asked.checkNow())?.name, '1.1.0', 'checking works again after a failure');
+asked.stop();
 result = await attempt(pack('1.0.5'));
 equal([result.error, result.version], ['The downloaded file is not the expected version', '1.0.0'], 'wrong version refused');
 result = await attempt(pack('1.1.0', 'other@example'));

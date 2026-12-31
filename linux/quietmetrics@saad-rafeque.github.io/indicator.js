@@ -294,12 +294,14 @@ class QuietMetricsIndicator extends PanelMenu.Button {
         });
     }
 
-    setUpdateState(state) {
+    // One button for the whole update: check, install, and what is going on in between.
+    setUpdateState({text, clickable, highlight}) {
         const {updateButton} = this.menuContent;
-        updateButton.visible = Boolean(state);
-        if (state) {
-            updateButton.label = state.text;
-            updateButton.reactive = updateButton.can_focus = state.clickable;
-        }
+        updateButton.label = text;
+        updateButton.reactive = updateButton.can_focus = clickable;
+        if (highlight)
+            updateButton.add_style_class_name('quietmetrics-update');
+        else
+            updateButton.remove_style_class_name('quietmetrics-update');
     }
 });

@@ -170,7 +170,7 @@ class QuietMetricsMenuContent extends St.BoxLayout {
         this._write = this._fact(more, 'Disk write');
 
         this.updateButton = new St.Button({
-            style_class: 'quietmetrics-button quietmetrics-update', can_focus: true, x_expand: true, visible: false,
+            style_class: 'quietmetrics-button', can_focus: true, x_expand: true,
         });
         this.updateButton.connect('clicked', onUpdate);
         this.add_child(this.updateButton);
