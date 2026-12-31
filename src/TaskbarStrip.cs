@@ -34,7 +34,8 @@ internal sealed class StripDrawing : IDisposable {
         if(cut>=0)yield return Tuple.Create(value.Substring(cut+1),false);
     }
     float Gap {get{return Font.Size*.28f;}}
-    float PartWidth(Graphics g,Tuple<string,bool> part){return g.MeasureString(part.Item1,part.Item2?Font:light,int.MaxValue,StringFormat.GenericTypographic).Width;}
+    // Measured the way it is drawn, so no value is cut off.
+    float PartWidth(Graphics g,Tuple<string,bool> part){g.TextRenderingHint=TextRenderingHint.AntiAlias;return g.MeasureString(part.Item1,part.Item2?Font:light,int.MaxValue,StringFormat.GenericTypographic).Width;}
     internal float TextWidth(Graphics g,string id,string value,Preferences p){var parts=Parts(id,value,p).ToArray();return parts.Sum(x=>PartWidth(g,x))+(parts.Length-1)*Gap;}
     internal int WantedWidth {get{return (int)Math.Ceiling(Plan.Width+2*Padding);}}
     internal int SmallestWidth {get{return (int)Math.Ceiling(Plan.Squeeze(0,SmallestGap).Width+2*Padding);}}

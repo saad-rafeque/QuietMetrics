@@ -23,25 +23,6 @@ jobs:
       - name: Build, test and package
         shell: powershell
         run: .\package.ps1
-      - name: TEMP pictures
-        if: always()
-        shell: powershell
-        run: |
-          function Print($dir, $tag) { Get-ChildItem $dir -Filter *.png | ForEach-Object { $s=[Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); for($i=0;$i -lt $s.Length;$i+=8000){ "IMG $tag-$($_.BaseName) " + $s.Substring($i,[Math]::Min(8000,$s.Length-$i)) } } }
-          Get-Content dist/verification/ui-checks.txt -ErrorAction SilentlyContinue
-          Print dist/verification new
-          $ErrorActionPreference = 'Continue'
-          git fetch --depth 1 origin main 2>$null
-          git worktree add ..\old FETCH_HEAD 2>$null
-          $ErrorActionPreference = 'Stop'
-          ..\old\build.ps1
-          Start-Process ..\old\dist\QuietMetrics.exe -ArgumentList '--ui-test' -Wait
-          Print ..\old\dist\verification old
-          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          $wpf = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF"
-          & $csc /nologo /out:DesktopTrial.exe /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.ServiceProcess.dll /r:System.Core.dll /r:"$wpf\UIAutomationClient.dll" /r:"$wpf\UIAutomationTypes.dll" /r:"$wpf\WindowsBase.dll" verification\DesktopTrial.cs
-          & .\DesktopTrial.exe ..\old\dist\QuietMetrics.exe verification\desktop-cases.txt static
-          exit 0
       - name: Exercise NVIDIA and AMD driver calls with stand-in drivers
         shell: powershell
         run: |
