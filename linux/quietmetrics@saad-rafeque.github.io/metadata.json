@@ -2,7 +2,7 @@
   "uuid": "quietmetrics@saad-rafeque.github.io",
   "name": "QuietMetrics",
   "description": "CPU, RAM, swap, network and temperature readings in the top bar, with NVIDIA and AMD GPU support.",
-  "version-name": "1.2.0",
+  "version-name": "1.2.1",
   "settings-schema": "org.gnome.shell.extensions.quietmetrics",
   "shell-version": ["46"],
   "url": "https://github.com/saad-rafeque/QuietMetrics"

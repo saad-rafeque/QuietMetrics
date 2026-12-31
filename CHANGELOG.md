@@ -2,7 +2,7 @@
 
 Notable changes in each version. The files and full notes are on the [releases page](https://github.com/saad-rafeque/QuietMetrics/releases).
 
-## Unreleased
+## [1.2.1](https://github.com/saad-rafeque/QuietMetrics/releases/tag/v1.2.1) (2026-12-31)
 
 ### Changed on Windows
 
