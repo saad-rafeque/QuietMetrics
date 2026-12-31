@@ -54,7 +54,7 @@ internal sealed class StripDrawing : IDisposable {
     internal Bitmap Render(int width,int height,Snapshot s,Preferences p){
         var bitmap=new Bitmap(width,height,PixelFormat.Format32bppPArgb);HitAreas.Clear();
         using(var g=Graphics.FromImage(bitmap))using(var brush=new SolidBrush(Theme.Text))using(var muted=new SolidBrush(Theme.StripMuted))using(var sf=new StringFormat(StringFormat.GenericTypographic){LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap}){
-            g.Clear(Color.FromArgb(1,0,0,0));g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+            g.Clear(Color.FromArgb(1,0,0,0));g.TextRenderingHint=TextRenderingHint.AntiAlias;
             var visible=Plan.Squeeze(width-2*Padding,SmallestGap).Fit(width-2*Padding,Overflow);float top=(height-Plan.Height)/2;
             foreach(var cell in visible){var area=cell.Bounds;area.Offset(Padding,top);Symbols.Draw(g,cell.Id,new RectangleF((float)Math.Round(area.X),(float)Math.Round(area.Y+(area.Height-IconSize)/2),IconSize,IconSize),Theme.Text);float x=area.X+IconSize+TextGap;
                 foreach(var part in Parts(cell.Id,Catalog.StripValue(cell.Id,s,p),p)){g.DrawString(part.Item1,part.Item2?Font:light,part.Item2?brush:muted,new RectangleF(x,area.Y,Math.Max(1,area.Right-x),area.Height),sf);x+=PartWidth(g,part)+Gap;}HitAreas.Add(Tuple.Create(area,cell.Id));}
