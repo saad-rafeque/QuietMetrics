@@ -1,14 +1,10 @@
 version: 2
 updates:
-  # Workflow actions are the only external build dependency. They are pinned to
-  # full commits, so this is how fixes to them arrive.
+  # Routine version updates are off (limit 0), so Dependabot opens no pull
+  # requests for them. The pinned actions are reviewed by hand once a month:
+  # GitHub sends no security alerts for actions pinned to a commit.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
-    # Skips brand-new versions, which are the riskiest if an action is compromised.
-    cooldown:
-      default-days: 7
-    groups:
-      actions:
-        patterns: ["*"]
+    open-pull-requests-limit: 0
