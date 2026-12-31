@@ -35,7 +35,7 @@ A running `nvidia-smi` can stop an NVIDIA laptop card from sleeping. Turn off **
 
 ## Updates
 
-Once a day QuietMetrics asks GitHub for this repository's release list. If there is a newer version, it shows a notification with an **Update** button, and nothing is downloaded until you click it. The file is installed only if it comes from this repository's release over HTTPS and matches the published SHA-256. The new version starts at your next login. Turn the check off in **Settings → Updates**.
+Once a day QuietMetrics asks GitHub for this repository's release list. If there is a newer version, it shows a notification with an **Install** button, and nothing is downloaded until you click it. To check right away, open the menu and click **Check for updates**. The file is installed only if it comes from this repository's release over HTTPS and matches the published SHA-256. The new version starts at your next login. Turn the daily check off in **Settings → Updates**.
 
 The checksum catches damaged or swapped files. It can't protect against someone who controls the GitHub account.
 

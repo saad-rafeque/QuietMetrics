@@ -85,7 +85,7 @@ export default class QuietMetricsPreferences extends ExtensionPreferences {
         toggle(units, 'network-bits', 'Network speed in bits per second');
         const updates = group(general, 'Updates', `Installed version: ${this.metadata['version-name']}`);
         toggle(updates, 'check-updates', 'Check for updates once a day',
-            'Asks GitHub for the latest version. Nothing is installed until you click Update');
+            'To check now, use the button in the menu. Nothing is installed until you click Install');
     }
 
     _addOrder(group, settings) {

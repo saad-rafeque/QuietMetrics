@@ -34,8 +34,8 @@ function remove(path) {
     return run(['rm', '-rf', '--', path], null).catch(() => {});
 }
 
-// Asks GitHub once a day whether there is a newer release. It downloads nothing
-// else until install() is called, which happens only when the user clicks Update.
+// Asks GitHub once a day, and whenever the user asks, whether there is a newer release. It
+// downloads nothing else until install() is called, which happens only when the user clicks Install.
 export class Updater {
     #settings;
     #uuid;
@@ -45,6 +45,7 @@ export class Updater {
     #session = new Soup.Session({user_agent: 'QuietMetrics', timeout: 30});
     #cancellable = new Gio.Cancellable();
     #timeoutId = 0;
+    #checking = null;
 
     #fetch;
 
@@ -59,7 +60,7 @@ export class Updater {
     }
 
     start() {
-        this.#schedule(FIRST_CHECK_SECONDS);
+        this.scheduleChecks();
         this.#restore().catch(error => console.warn(`QuietMetrics: ${error.message}`));
     }
 
@@ -78,10 +79,21 @@ export class Updater {
             this.#onUpdate(update);
     }
 
-    stop() {
+    // Starts or stops the daily check, as the user chose in the settings.
+    scheduleChecks() {
+        this.#unschedule();
+        if (this.#settings.get_boolean('check-updates'))
+            this.#schedule(FIRST_CHECK_SECONDS);
+    }
+
+    #unschedule() {
         if (this.#timeoutId)
             GLib.source_remove(this.#timeoutId);
         this.#timeoutId = 0;
+    }
+
+    stop() {
+        this.#unschedule();
         this.#cancellable.cancel();
         this.#session.abort();
     }
@@ -94,7 +106,8 @@ export class Updater {
                 if (!this.#cancellable.is_cancelled())
                     console.debug(`QuietMetrics: update check failed: ${error.message}`);
             }).finally(() => {
-                if (!this.#cancellable.is_cancelled())
+                // The user may have switched the daily check off and on during this one.
+                if (!this.#cancellable.is_cancelled() && !this.#timeoutId && this.#settings.get_boolean('check-updates'))
                     this.#schedule(RECHECK_SECONDS);
             });
             return GLib.SOURCE_REMOVE;
@@ -107,13 +120,25 @@ export class Updater {
         // A clock that was set back must not stop checks, so a future time counts as due.
         if (last <= now && now - last < DAY)
             return;
-        const update = await this.check();
-        if (this.#cancellable.is_cancelled())
-            return;
-        this.#settings.set_int64('last-update-check', now);
-        this.#settings.set_string('available-update', update ? saveUpdate(update) : '');
-        if (update)
+        const update = await this.checkNow();
+        if (update && !this.#cancellable.is_cancelled())
             this.#onUpdate(update);
+    }
+
+    // Resolves to the newer release, or to null when this one is up to date.
+    // The daily check and the button share one request when they meet.
+    checkNow() {
+        this.#checking ??= this.#checkAndRemember().finally(() => (this.#checking = null));
+        return this.#checking;
+    }
+
+    async #checkAndRemember() {
+        const update = await this.check();
+        if (!this.#cancellable.is_cancelled()) {
+            this.#settings.set_int64('last-update-check', Math.floor(GLib.get_real_time() / 1e6));
+            this.#settings.set_string('available-update', update ? saveUpdate(update) : '');
+        }
+        return update;
     }
 
     async check() {

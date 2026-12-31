@@ -11,6 +11,8 @@ import {Updater} from './lib/updater.js';
 // Settings of the updater itself; they do not change what is on screen.
 const UPDATER_KEYS = ['last-update-check', 'available-update', 'notified-version'];
 const RESTART_DELAY_MS = 400;
+const READY = {text: 'Log out to finish updating', clickable: false, highlight: true};
+const NOTHING_TO_UPDATE = {text: 'Check for updates', clickable: true};
 
 export default class QuietMetricsExtension extends Extension {
     enable() {
@@ -24,7 +26,12 @@ export default class QuietMetricsExtension extends Extension {
     _createIndicator() {
         this._indicator?.destroy();
         this._indicator = new Indicator(this, this._settings);
-        this._indicator.connect('update-clicked', () => this._installUpdate());
+        this._indicator.connect('update-clicked', () => this._update ? this._installUpdate() : this._checkForUpdate());
+        this._indicator.menu.connect('open-state-changed', (_, open) => {
+            // The answer to a check is read by now, and would be out of date the next time.
+            if (!open && this._updateState?.brief)
+                this._setUpdateState(NOTHING_TO_UPDATE);
+        });
         const position = this._settings.get_string('panel-position');
         // First on the right, next to the system icons; last on the left and in the center.
         Main.panel.addToStatusArea(this.uuid, this._indicator, position === 'right' ? 0 : -1, position);
@@ -41,7 +48,7 @@ export default class QuietMetricsExtension extends Extension {
             return;
         }
         if (key === 'check-updates') {
-            this._startUpdater();
+            this._updater.scheduleChecks();
             return;
         }
         if (key === 'interval' || key === 'gpu-monitoring') {
@@ -68,7 +75,7 @@ export default class QuietMetricsExtension extends Extension {
         this._sampler.stop();
         this._sampler = null;
         this._sample = null;
-        this._updater?.stop();
+        this._updater.stop();
         this._updater = null;
         this._update = null;
         this._updateState = null;
@@ -91,42 +98,66 @@ export default class QuietMetricsExtension extends Extension {
         });
         this._sampler.start();
     }
+
     _startUpdater() {
-        this._updater?.stop();
-        this._updater = null;
-        this._update = null;
-        this._updateState = null;
-        this._showUpdateState();
-        if (!this._settings.get_boolean('check-updates'))
-            return;
+        this._installing = false;
         this._updater = new Updater({
             settings: this._settings,
             uuid: this.uuid,
             installed: this.metadata['version-name'],
             onUpdate: update => this._offerUpdate(update),
-            onReady: () => this._setUpdateState('Log out to finish updating', false),
+            onReady: () => this._setUpdateState(READY),
         });
         this._updater.start();
     }
 
     // Kept here, so the menu shows the same thing after the indicator is rebuilt.
-    _setUpdateState(text, clickable) {
-        this._updateState = {text, clickable};
+    _setUpdateState(state) {
+        this._updateState = state;
         this._showUpdateState();
     }
 
     _showUpdateState() {
-        this._indicator.setUpdateState(this._updateState);
+        this._indicator.setUpdateState(this._updateState ?? NOTHING_TO_UPDATE);
+    }
+
+    async _checkForUpdate() {
+        const updater = this._updater;
+        this._setUpdateState({text: 'Checking…', clickable: false});
+        let state = {text: 'Up to date', clickable: true, brief: true};
+        try {
+            const update = await updater.checkNow();
+            if (updater !== this._updater)
+                return;
+            if (update) {
+                this._offerUpdate(update);
+                return;
+            }
+        } catch (error) {
+            if (updater !== this._updater)
+                return;
+            console.warn(`QuietMetrics: update check failed: ${error.message}`);
+            state = {text: 'Check failed, retry', clickable: true, brief: true};
+        }
+        this._setUpdateState(state);
     }
 
     _offerUpdate(update) {
+        // The daily check can finish while an update is being installed.
+        if (this._installing)
+            return;
         this._update = update;
-        this._setUpdateState(`Update to ${update.name}`, true);
+        this._setUpdateState({text: `Install ${update.name}`, clickable: true, highlight: true});
+        // Whoever has the menu open already sees the button.
+        if (this._indicator.menu.isOpen) {
+            this._settings.set_string('notified-version', update.name);
+            return;
+        }
         // One notification for each version; after that the menu button is enough.
         if (this._settings.get_string('notified-version') === update.name)
             return;
         this._settings.set_string('notified-version', update.name);
-        this._notify(`QuietMetrics ${update.name} is available`, 'Click Update to download it. It starts the next time you log in.', true);
+        this._notify(`QuietMetrics ${update.name} is available`, 'Click Install to download it. It starts the next time you log in.', true);
     }
 
     _notify(title, body, offer = false) {
@@ -137,7 +168,7 @@ export default class QuietMetricsExtension extends Extension {
         }
         const notification = new MessageTray.Notification({source: this._source, title, body});
         if (offer)
-            notification.addAction('Update', () => this._installUpdate());
+            notification.addAction('Install', () => this._installUpdate());
         this._source.addNotification(notification);
     }
 
@@ -148,19 +179,22 @@ export default class QuietMetricsExtension extends Extension {
             return;
         // Cleared first, so a second click cannot start a second download.
         this._update = null;
-        this._setUpdateState(`Downloading ${update.name}…`, false);
+        this._installing = true;
+        this._setUpdateState({text: `Installing ${update.name}…`, clickable: false, highlight: true});
         try {
             await updater.install(update);
             if (updater !== this._updater)
                 return;
-            this._setUpdateState('Log out to finish updating', false);
+            this._installing = false;
+            this._setUpdateState(READY);
             this._notify(`QuietMetrics ${update.name} is ready`, 'Log out and back in to finish.');
         } catch (error) {
             if (updater !== this._updater)
                 return;
             console.warn(`QuietMetrics: update failed: ${error.message}`);
+            this._installing = false;
             this._update = update;
-            this._setUpdateState(`Update to ${update.name}`, true);
+            this._setUpdateState({text: `Install ${update.name}`, clickable: true, highlight: true});
             this._notify('QuietMetrics was not updated', `${error.message}. Your current version still works.`);
         }
     }
