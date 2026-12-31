@@ -2,7 +2,11 @@
 
 Notable changes in each version. The files and full notes are on the [releases page](https://github.com/saad-rafeque/QuietMetrics/releases).
 
-## Unreleased
+## [1.2.1](https://github.com/saad-rafeque/QuietMetrics/releases/tag/v1.2.1) (2026-12-31)
+
+### Added
+
+- **Check for updates** button, in the Windows dashboard and settings and in the Linux menu. It checks right away and turns into an install button when there is a newer version. On Windows it replaces the old item in the tray menu.
 
 ### Changed on Windows
 

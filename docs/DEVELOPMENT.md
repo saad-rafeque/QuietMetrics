@@ -56,6 +56,7 @@ The Framework compiler accepts the older C# language supported by the installed 
 | `AssemblyInfo.cs` | Product, assembly and file version metadata |
 | `Checks.cs` | Self-test entry point, live sampler checks and diagnostics |
 | `CollisionChecks.cs` | Collision geometry/policy regression checks |
+| `UpdateButton.cs` | Check, answer and install button in the dashboard and settings |
 | `Updater.cs` | Release check, checksum verification and executable replacement |
 | `UpdateChecks.cs` | Version order, channel, tampering and replacement checks |
 | `GpuChecks.cs` | Native structure sizes, sensor units, adapter matching and a live probe |

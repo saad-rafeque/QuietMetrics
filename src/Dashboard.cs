@@ -11,7 +11,7 @@ internal sealed class Dashboard : GlassWindow {
     readonly MonitorContext context;
     readonly Dictionary<string,TextBlock> values=new Dictionary<string,TextBlock>();
     readonly Dictionary<string,Sparkline> plots=new Dictionary<string,Sparkline>();
-    readonly Button update;readonly TextBlock live,networkUnits=Glass.Text("",11,false,true);
+    readonly UpdateButton update;readonly TextBlock live,networkUnits=Glass.Text("",11,false,true);
     public Dashboard(MonitorContext ctx){
         context=ctx;Title="QuietMetrics";Width=480;Height=Math.Min(670,SystemParameters.WorkArea.Height);
         var layout=new Grid();Surface.Child=layout;foreach(double h in new[]{48d,142,12,116,14,-1,14,36})layout.RowDefinitions.Add(new RowDefinition{Height=h<0?new GridLength(1,GridUnitType.Star):new GridLength(h)});
@@ -23,7 +23,7 @@ internal sealed class Dashboard : GlassWindow {
         network.RowDefinitions.Add(new RowDefinition());network.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});networkUnits.Margin=new Thickness(0,3,0,0);Grid.SetRow(networkUnits,1);Grid.SetColumnSpan(networkUnits,3);network.Children.Add(networkUnits);
         var details=new Grid();Grid.SetRow(details,5);layout.Children.Add(details);int index=0;
         foreach(var item in new[]{new[]{"cputemp","CPU temperature"},new[]{"disk","Disk activity"},new[]{"used","Storage"},new[]{"page","Pagefile"},new[]{"gpu","Graphics"},new[]{"gputemp","GPU temperature"},new[]{"vram","Video memory"},new[]{"temperature","Hottest sensor"}}){details.RowDefinitions.Add(new RowDefinition());var label=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};var icon=Glass.Icon(item[0]=="vram"?"ram":item[0],18);icon.Margin=new Thickness(0,0,10,0);label.Children.Add(icon);label.Children.Add(Glass.Text(item[1],13,false,true));var value=Glass.Text("—",13);value.MaxWidth=295;value.VerticalAlignment=VerticalAlignment.Center;value.HorizontalAlignment=HorizontalAlignment.Right;values[item[0]]=value;var row=Glass.Pair(label,value);Grid.SetRow(row,index++);details.Children.Add(row);}
-        var settings=Glass.Button("Settings",ctx.ShowSettings);var settingsLabel=new StackPanel{Orientation=Orientation.Horizontal};var settingsIcon=Glass.Icon("settings",16);settingsIcon.Margin=new Thickness(0,0,8,0);settingsLabel.Children.Add(settingsIcon);settingsLabel.Children.Add(Glass.Text("Settings",13));settings.Content=settingsLabel;settings.HorizontalAlignment=HorizontalAlignment.Left;var task=Glass.Button("Task Manager",ctx.OpenTaskManager);var taskLabel=new StackPanel{Orientation=Orientation.Horizontal};taskLabel.Children.Add(Glass.Text("Task Manager",13));var taskIcon=Glass.Icon("open",14);taskIcon.VerticalAlignment=VerticalAlignment.Center;taskIcon.Margin=new Thickness(8,0,0,0);taskLabel.Children.Add(taskIcon);task.Content=taskLabel;update=Glass.Button("",ctx.InstallUpdate);update.FontSize=13;update.Margin=new Thickness(0,0,8,0);update.SetResourceReference(Control.ForegroundProperty,"Accent");var actions=new StackPanel{Orientation=Orientation.Horizontal};actions.Children.Add(update);actions.Children.Add(task);var footer=Glass.Pair(settings,actions);Grid.SetRow(footer,7);layout.Children.Add(footer);
+        var settings=Glass.Button("Settings",ctx.ShowSettings);var settingsLabel=new StackPanel{Orientation=Orientation.Horizontal};var settingsIcon=Glass.Icon("settings",16);settingsIcon.Margin=new Thickness(0,0,8,0);settingsLabel.Children.Add(settingsIcon);settingsLabel.Children.Add(Glass.Text("Settings",13));settings.Content=settingsLabel;settings.HorizontalAlignment=HorizontalAlignment.Left;var task=Glass.Button("Task Manager",ctx.OpenTaskManager);var taskLabel=new StackPanel{Orientation=Orientation.Horizontal};taskLabel.Children.Add(Glass.Text("Task Manager",13));var taskIcon=Glass.Icon("open",14);taskIcon.VerticalAlignment=VerticalAlignment.Center;taskIcon.Margin=new Thickness(8,0,0,0);taskLabel.Children.Add(taskIcon);task.Content=taskLabel;update=new UpdateButton(ctx,"Check for updates");update.Margin=new Thickness(0,0,8,0);var actions=new StackPanel{Orientation=Orientation.Horizontal};actions.Children.Add(update);actions.Children.Add(task);var footer=Glass.Pair(settings,actions);Grid.SetRow(footer,7);layout.Children.Add(footer);
         values["cputemp"].MouseLeftButtonUp+=delegate{if(values["cputemp"].Cursor!=null)ctx.SetUpCpu();};
         Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs e){e.Cancel=true;Hide();};RefreshSample();
     }
@@ -31,7 +31,7 @@ internal sealed class Dashboard : GlassWindow {
     StackPanel NetworkCell(string id,string title){var stack=new StackPanel();var heading=new StackPanel{Orientation=Orientation.Horizontal};var icon=Glass.Icon(id,18);icon.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,id=="up"?"Blue":"Accent");icon.Margin=new Thickness(0,0,7,0);heading.Children.Add(icon);heading.Children.Add(Glass.Text(title,12,false,true));stack.Children.Add(heading);var value=Glass.Text("—",20,true);value.Margin=new Thickness(0,2,0,0);values[id]=value;stack.Children.Add(value);AddPlot(stack,id,0,14);return stack;}
     void AddPlot(StackPanel panel,string id,double max,double height){var plot=new Sparkline{Height=height,Margin=new Thickness(0,5,0,0),Max=max};plot.SetResourceReference(Sparkline.LineBrushProperty,id=="cpu"||id=="up"?"Blue":"Accent");plots[id]=plot;panel.Children.Add(plot);}
     public void RefreshSample(){
-        RefreshUpdate();
+        update.Refresh();
         var s=context.Latest;var p=context.Preferences;bool stale=!s.Fresh;live.Text=stale?"● PAUSED":"● "+s.Status.ToUpperInvariant();
         if(stale){foreach(var value in values)if(value.Key!="cpu-sub")value.Value.Text="—";foreach(var plot in plots.Values)plot.UpdateSamples(new TimedValue[0]);return;}
         foreach(string id in new[]{"cpu","ram","up","down"})values[id].Text=stale?"—":Catalog.Value(id,s,p);
@@ -46,7 +46,6 @@ internal sealed class Dashboard : GlassWindow {
         bool found=!double.IsNaN(s.CpuTemp);var value=values["cputemp"];value.Text=found?Catalog.Temperature(s.CpuTemp)+" · "+s.CpuSource:"N/A · turn on…";
         value.Cursor=found?null:System.Windows.Input.Cursors.Hand;value.ToolTip=found?value.Text:"Windows has no accurate CPU temperature for normal apps. Click to set it up.";
     }
-    void RefreshUpdate(){var found=context.AvailableUpdate;update.Visibility=found==null?Visibility.Collapsed:Visibility.Visible;if(found!=null){update.Content="Update to "+found.Version;System.Windows.Automation.AutomationProperties.SetName(update,"Install update");}}
     void RefreshGpu(Snapshot s){
         var gpu=GpuReading.Primary(s.Gpus);bool memory=gpu!=null&&!double.IsNaN(gpu.MemoryTotal);
         values["gputemp"].Text=gpu==null||double.IsNaN(gpu.Temperature)?"Not reported by the driver":gpu.Label+gpu.Describe();

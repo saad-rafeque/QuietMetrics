@@ -19,7 +19,7 @@ body:
     id: version
     attributes:
       label: QuietMetrics version
-      placeholder: 1.2.0
+      placeholder: 1.2.1
     validations:
       required: true
   - type: textarea
