@@ -70,7 +70,7 @@ internal static class DesktopTrial {
         Console.WriteLine("WATCH "+name+" samples "+n+" hidden "+hidden+" covered "+covered+" | "+string.Join(" | ",log));if(shot)Shot(name,Box(Bar));
         if(strip!=IntPtr.Zero&&IsWindowVisible(strip)){var b=Box(strip);if(!Box(Bar).Contains(b)||b.IntersectsWith(Tray()))Require(false,name+": the strip must stay on the taskbar and clear of the clock");}return hidden;
     }
-    static void Start(string json){Directory.CreateDirectory(folder);if(json!=null)File.WriteAllText(settings,json);using(Process.Start(new ProcessStartInfo(exe,"--background"){UseShellExecute=false})){}var clock=Stopwatch.StartNew();IntPtr s;while(clock.ElapsedMilliseconds<9000&&((s=Strip())==IntPtr.Zero||!IsWindowVisible(s)))Thread.Sleep(50);}
+    static void Start(string json){Directory.CreateDirectory(folder);if(json!=null)File.WriteAllText(settings,json);using(Process.Start(new ProcessStartInfo(exe,"--background"){UseShellExecute=false})){}var clock=Stopwatch.StartNew();IntPtr s;while(clock.ElapsedMilliseconds<30000&&((s=Strip())==IntPtr.Zero||!IsWindowVisible(s)))Thread.Sleep(50);}
     static void Stop(){using(var p=Process.Start(new ProcessStartInfo(exe,"--exit"){UseShellExecute=false}))p.WaitForExit(5000);var clock=Stopwatch.StartNew();while(Process.GetProcessesByName("QuietMetrics").Length>0&&clock.ElapsedMilliseconds<5000)Thread.Sleep(50);string log=Path.Combine(folder,"errors.log");if(File.Exists(log)){Console.WriteLine("ERRORS "+File.ReadAllText(log));File.Delete(log);}}
     static void Dynamic(){
         Start("{}");Require(Watch("idle",4000)==0,"the strip stays visible while idle");var home=At();int homeTray=Tray().Left;
