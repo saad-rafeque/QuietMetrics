@@ -57,7 +57,7 @@ Disk, pagefile, storage and GPU collection runs when those values are selected o
 
 - **Hide in fullscreen:** on by default. Hides the strip for a foreground window covering the monitor. Disabling it does not disable protection against other overlays and taskbar controls.
 - **Start with Windows:** off for a fresh installation. Saving creates a current-user Run entry with the full executable path and `--background`. This setting installs no service or scheduled task.
-- **Check for updates automatically:** on by default. Asks GitHub shortly after start and then every six hours. A new version shows a small notice above the notification area that stays until you answer; **Later** brings it back in three days or at the next start. The dashboard keeps an **Update** button. Nothing installs without a click. The tray menu can check at any time.
+- **Check for updates automatically:** on by default. Asks GitHub shortly after start and then every six hours. A new version shows a small notice above the notification area that stays until you answer; **Later** brings it back in three days or at the next start. The button in the dashboard, and **Check now** beside the installed version, check at any time and install a newer version. Nothing installs without a click.
 - **CPU temperature:** turns the [optional driver and service](WINDOWS.md#cpu-temperature) on or off. Not part of the saved settings.
 - **Network units:** default `KB/s · MB/s` (bytes); the alternative uses `Kbps · Mbps` (bits). Disk speeds remain bytes/s.
 - **Storage drive:** defaults to the Windows system drive. Select a local fixed drive. This affects storage used/free, not the aggregate physical-disk counters.
