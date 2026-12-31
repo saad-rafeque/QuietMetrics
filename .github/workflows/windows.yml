@@ -23,6 +23,12 @@ jobs:
       - name: Build, test and package
         shell: powershell
         run: .\package.ps1
+      - name: TEMP pictures
+        if: always()
+        shell: powershell
+        run: |
+          Get-Content dist/verification/ui-checks.txt
+          Get-ChildItem dist/verification -Filter pic-*.png | ForEach-Object { $s=[Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); for($i=0;$i -lt $s.Length;$i+=8000){ "IMG $($_.BaseName) " + $s.Substring($i,[Math]::Min(8000,$s.Length-$i)) } }
       - name: Exercise NVIDIA and AMD driver calls with stand-in drivers
         shell: powershell
         run: |
