@@ -6,7 +6,7 @@ Notable changes in each version. The files and full notes are on the [releases p
 
 ### Added
 
-- **Check for updates** button in the Windows dashboard and settings. It checks right away and turns into an install button when there is a newer version, and replaces the old item in the tray menu.
+- **Check for updates** button, in the Windows dashboard and settings and in the Linux menu. It checks right away and turns into an install button when there is a newer version. On Windows it replaces the old item in the tray menu.
 
 ### Changed on Windows
 
