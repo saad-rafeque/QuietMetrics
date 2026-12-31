@@ -39,7 +39,7 @@ The idea is simple: **the numbers stay in the bar, the details are one click awa
 
 ## ✨ What makes it different
 
-| | |
+| Feature | What you get |
 | --- | --- |
 | 🧩 **Your own layout** | On Windows, drag any of thirteen readings into a grid of up to four rows. On Linux, choose the readings, order, style and side of the bar. |
 | 🌡️ **GPU temperature without extra tools** | Supports NVIDIA and AMD on both systems, and Intel on Windows where the driver reports it. It uses the graphics driver you already have and needs no administrator rights. |
@@ -71,7 +71,7 @@ Click the top bar for CPU, memory, storage, graphics card, network and disk deta
 
 | Reading | 🪟 Windows | 🐧 Linux |
 | --- | :---: | :---: |
-| CPU usage and temperature | ✅ [^cpu] | ✅ |
+| CPU usage and temperature | ✅ | ✅ |
 | Memory and swap | ✅ | ✅ |
 | GPU usage and temperature | ✅ | ✅ |
 | Video memory, fan speed and power | ✅ | ✅ |
@@ -79,9 +79,7 @@ Click the top bar for CPU, memory, storage, graphics card, network and disk deta
 | Disk read and write speed | ✅ | ✅ |
 | Free storage | ✅ | ✅ |
 
-Some readings depend on what your hardware and driver report.
-
-[^cpu]: CPU temperature on Windows needs a [one-time setup](docs/WINDOWS.md#cpu-temperature) in Settings, which installs a signed driver.
+Some readings depend on what your hardware and driver report. CPU temperature on Windows needs a [one-time setup](docs/WINDOWS.md#cpu-temperature), which installs a signed driver.
 
 ## 📚 Documentation
 
