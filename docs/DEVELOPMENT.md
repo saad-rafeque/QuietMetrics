@@ -66,7 +66,7 @@ The Framework compiler accepts the older C# language supported by the installed 
 | `Layout.cs` | Older one-row fitting helper retained with its regression checks |
 | `verification/IconBuilder.cs` | Generates the pulse ICO at multiple sizes |
 | `verification/CounterComparison.cs` | Standalone paired CPU/RAM comparison harness |
-| `assets/icons` | Vendored Lucide source SVGs |
+| `assets/icons` | Vendored Material Symbols SVGs (Rounded, weight 600) |
 | `import_icons.py` | Converts those SVGs into the generated geometry table in `Symbols.cs` |
 | `app.manifest` | Normal-user execution and per-monitor DPI declarations |
 

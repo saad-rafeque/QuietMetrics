@@ -2,6 +2,13 @@
 
 Notable changes in each version. The files and full notes are on the [releases page](https://github.com/saad-rafeque/QuietMetrics/releases).
 
+## Unreleased
+
+### Changed on Windows
+
+- New Material icons on the taskbar, dashboard and settings, the same family as on Linux.
+- Clearer text: bold values with lighter names and units, larger dashboard text and sharper small letters.
+
 ## [1.2.0](https://github.com/saad-rafeque/QuietMetrics/releases/tag/v1.2.0) (2026-12-30)
 
 ### Added

@@ -11,6 +11,8 @@ internal static class Theme {
     internal static Color Card {get{return Dark?Color.FromArgb(32,36,43):Color.White;}}
     internal static Color Text {get{return Dark?Color.FromArgb(235,240,246):Color.FromArgb(27,34,44);}}
     internal static Color Muted {get{return Dark?Color.FromArgb(151,163,180):Color.FromArgb(92,105,121);}}
+    // Names and units on the taskbar itself, which can be tinted by the wallpaper.
+    internal static Color StripMuted {get{return Dark?Color.FromArgb(196,205,217):Color.FromArgb(70,81,96);}}
     internal static Color Border {get{return Dark?Color.FromArgb(49,56,67):Color.FromArgb(222,227,234);}}
     internal static Color Accent=Color.FromArgb(80,199,174);
     internal static Color Blue=Color.FromArgb(107,167,245);
@@ -21,7 +23,7 @@ internal static class Theme {
     }
     // Points at 96 DPI. Callers apply the display scale. A point-sized GDI+ font would
     // scale a second time with the resolution of the bitmap it is drawn on.
-    internal static Font Font(float size, bool bold=false){return new Font("Segoe UI",size*96f/72f,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);}
+    internal static Font Font(float size, bool bold=false){return new Font(bold?"Segoe UI Semibold":"Segoe UI",size*96f/72f,FontStyle.Regular,GraphicsUnit.Pixel);}
     internal static void Apply(Control c) {
         c.BackColor=c is Button?Card:Background;c.ForeColor=Text;
         var b=c as Button;if(b!=null){b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderColor=Border;}

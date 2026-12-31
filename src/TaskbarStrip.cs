@@ -9,6 +9,7 @@ namespace QuietMetrics {
 internal sealed class StripDrawing : IDisposable {
     internal readonly GridPlan Plan;
     internal readonly Font Font;
+    readonly Font light;
     internal readonly float IconSize,TextGap,Padding,Overflow;
     internal readonly List<Tuple<RectangleF,string>> HitAreas=new List<Tuple<RectangleF,string>>();
     internal StripDrawing(Preferences p,float dpi,float availableHeight){
@@ -16,14 +17,25 @@ internal sealed class StripDrawing : IDisposable {
         using(var bitmap=new Bitmap(1,1))using(var g=Graphics.FromImage(bitmap)){
             // Text and icons are limited separately, so one never shrinks the other.
             int rows=MetricLayout.UsedRows(p);float space=Math.Max(1,availableHeight-2*Padding),rowGap=Math.Min(p.RowSpacing*dpi,.3f*space/rows),limit=(space-(rows-1)*rowGap)/rows;
-            float natural;using(var font=Theme.Font(p.FontSize*dpi))natural=font.GetHeight(g);
-            Font=Theme.Font(p.FontSize*dpi*Math.Min(1,limit/natural));IconSize=Math.Min(p.IconSize*dpi,limit);TextGap=Math.Min(6*dpi,IconSize/2);float rowHeight=Math.Max(Font.GetHeight(g),IconSize);
+            float natural;using(var font=Theme.Font(p.FontSize*dpi,true))natural=font.GetHeight(g);
+            float size=p.FontSize*dpi*Math.Min(1,limit/natural);Font=Theme.Font(size,true);light=Theme.Font(size);
+            // Whole pixels keep the icon edges sharp.
+            IconSize=(float)Math.Max(1,Math.Floor(Math.Min(p.IconSize*dpi,limit)));TextGap=Math.Min(6*dpi,IconSize/2);float rowHeight=Math.Max(Font.GetHeight(g),IconSize);
             Plan=MetricLayout.Measure(p,id=>{
-                return (float)Math.Ceiling(Widest(id,p).Max(x=>g.MeasureString(p.ShowLabels?Catalog.ShortName(id)+" "+x:x,Font,int.MaxValue,StringFormat.GenericTypographic).Width))+1+IconSize+TextGap;
+                return (float)Math.Ceiling(Widest(id,p).Max(x=>TextWidth(g,id,x,p)))+1+IconSize+TextGap;
             },rowHeight,p.Spacing*dpi,rowGap);SmallestGap=Math.Min(4*dpi,p.Spacing*dpi);
         }
     }
     readonly float SmallestGap;
+    // The number stands out; its name and unit are lighter.
+    IEnumerable<Tuple<string,bool>> Parts(string id,string value,Preferences p){
+        if(p.ShowLabels)yield return Tuple.Create(Catalog.ShortName(id),false);
+        int cut=value.LastIndexOf(' ');yield return Tuple.Create(cut<0?value:value.Substring(0,cut),true);
+        if(cut>=0)yield return Tuple.Create(value.Substring(cut+1),false);
+    }
+    float Gap {get{return Font.Size*.28f;}}
+    float PartWidth(Graphics g,Tuple<string,bool> part){return g.MeasureString(part.Item1,part.Item2?Font:light,int.MaxValue,StringFormat.GenericTypographic).Width;}
+    internal float TextWidth(Graphics g,string id,string value,Preferences p){var parts=Parts(id,value,p).ToArray();return parts.Sum(x=>PartWidth(g,x))+(parts.Length-1)*Gap;}
     internal int WantedWidth {get{return (int)Math.Ceiling(Plan.Width+2*Padding);}}
     internal int SmallestWidth {get{return (int)Math.Ceiling(Plan.Squeeze(0,SmallestGap).Width+2*Padding);}}
     // The width needed for the readings that fit, including the overflow mark.
@@ -41,16 +53,16 @@ internal sealed class StripDrawing : IDisposable {
     }
     internal Bitmap Render(int width,int height,Snapshot s,Preferences p){
         var bitmap=new Bitmap(width,height,PixelFormat.Format32bppPArgb);HitAreas.Clear();
-        using(var g=Graphics.FromImage(bitmap))using(var brush=new SolidBrush(Theme.Text))using(var sf=new StringFormat(StringFormat.GenericTypographic){LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap}){
+        using(var g=Graphics.FromImage(bitmap))using(var brush=new SolidBrush(Theme.Text))using(var muted=new SolidBrush(Theme.StripMuted))using(var sf=new StringFormat(StringFormat.GenericTypographic){LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap}){
             g.Clear(Color.FromArgb(1,0,0,0));g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
             var visible=Plan.Squeeze(width-2*Padding,SmallestGap).Fit(width-2*Padding,Overflow);float top=(height-Plan.Height)/2;
-            foreach(var cell in visible){var area=cell.Bounds;area.Offset(Padding,top);Symbols.Draw(g,cell.Id,new RectangleF(area.X,area.Y+(area.Height-IconSize)/2,IconSize,IconSize),Theme.Text);string value=Catalog.StripValue(cell.Id,s,p);if(p.ShowLabels)value=Catalog.ShortName(cell.Id)+" "+value;
-                g.DrawString(value,Font,brush,new RectangleF(area.X+IconSize+TextGap,area.Y,Math.Max(1,area.Width-IconSize-TextGap),area.Height),sf);HitAreas.Add(Tuple.Create(area,cell.Id));}
+            foreach(var cell in visible){var area=cell.Bounds;area.Offset(Padding,top);Symbols.Draw(g,cell.Id,new RectangleF((float)Math.Round(area.X),(float)Math.Round(area.Y+(area.Height-IconSize)/2),IconSize,IconSize),Theme.Text);float x=area.X+IconSize+TextGap;
+                foreach(var part in Parts(cell.Id,Catalog.StripValue(cell.Id,s,p),p)){g.DrawString(part.Item1,part.Item2?Font:light,part.Item2?brush:muted,new RectangleF(x,area.Y,Math.Max(1,area.Right-x),area.Height),sf);x+=PartWidth(g,part)+Gap;}HitAreas.Add(Tuple.Create(area,cell.Id));}
             if(visible.Length<Plan.Cells.Count){sf.Alignment=StringAlignment.Center;var area=new RectangleF(Math.Max(0,width-Overflow),0,Math.Min(width,Overflow),height);g.DrawString("···",Font,brush,area,sf);HitAreas.Add(Tuple.Create(area,"overflow"));}
         }
         return bitmap;
     }
-    public void Dispose(){Font.Dispose();}
+    public void Dispose(){Font.Dispose();light.Dispose();}
 }
 internal static class StripPlacement {
     // Alignment is relative to the whole taskbar. The offset then moves the strip

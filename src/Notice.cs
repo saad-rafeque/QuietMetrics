@@ -19,7 +19,7 @@ internal sealed class Notice : GlassWindow {
             var install=Glass.Button(action,delegate{Close();accept();});install.SetResourceReference(Control.ForegroundProperty,"Accent");buttons.Children.Add(install);
         }
         var stack=new StackPanel();root.Children.Add(stack);
-        var close=Glass.Button("×",delegate{Close();if(dismiss!=null)dismiss();});close.Width=close.Height=24;close.Padding=new Thickness(0);close.FontSize=15;close.Background=System.Windows.Media.Brushes.Transparent;stack.Children.Add(Glass.Pair(Glass.Text(title,14,true),close));
+        var close=Glass.IconButton("close","Close",delegate{Close();if(dismiss!=null)dismiss();});close.Width=close.Height=26;close.Background=System.Windows.Media.Brushes.Transparent;stack.Children.Add(Glass.Pair(Glass.Text(title,14,true),close));
         var body=Glass.Text(text,12,false,true,new Thickness(0,2,0,0));body.TextWrapping=TextWrapping.Wrap;stack.Children.Add(body);
         System.Windows.Automation.AutomationProperties.SetLiveSetting(body,System.Windows.Automation.AutomationLiveSetting.Polite);
         if(seconds>0){timeout.Interval=TimeSpan.FromSeconds(seconds);timeout.Tick+=delegate{Close();};timeout.Start();}
