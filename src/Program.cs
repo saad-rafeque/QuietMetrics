@@ -63,7 +63,7 @@ internal sealed class MonitorContext : ApplicationContext {
     internal UpdateState UpdateState {get;private set;}
     internal string UpdateError {get;private set;}
     internal event Action UpdateChanged;
-    long updateStateEnds=long.MaxValue;bool askedInMenu,askedInPanel;
+    long updateStateEnds=long.MaxValue;bool asked;
     // An answer shows for a while, then the button offers the next check.
     internal void ShowUpdateState(UpdateState state,ReleaseInfo found){
         availableUpdate=found;UpdateState=state;updateStateEnds=state==UpdateState.Current||state==UpdateState.Failed?Native.Now+10000:long.MaxValue;var changed=UpdateChanged;if(changed!=null)changed();
@@ -111,7 +111,7 @@ internal sealed class MonitorContext : ApplicationContext {
         if(newSample||!fresh){string title="QuietMetrics · CPU "+Catalog.Value("cpu",Latest,Preferences)+" · RAM "+Catalog.Value("ram",Latest,Preferences);if(tray.Text!=title)tray.Text=title;}
     }
     internal ContextMenuStrip MakeMenu(){
-        var menu=new ContextMenuStrip();menu.Items.Add("Open dashboard",null,delegate{ShowDashboard(null);});menu.Items.Add("Settings…",null,delegate{ShowSettings();});menu.Items.Add("Task Manager",null,delegate{OpenTaskManager();});var update=menu.Items.Add("Check for updates",null,delegate{if(availableUpdate!=null)InstallUpdate();else{askedInMenu=true;CheckForUpdate();}});menu.Opening+=delegate{update.Text=availableUpdate==null?"Check for updates":"Install update "+availableUpdate.Version+"";};menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Exit QuietMetrics",null,delegate{ExitThread();});return menu;
+        var menu=new ContextMenuStrip();menu.Items.Add("Open dashboard",null,delegate{ShowDashboard(null);});menu.Items.Add("Settings…",null,delegate{ShowSettings();});menu.Items.Add("Task Manager",null,delegate{OpenTaskManager();});menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Exit QuietMetrics",null,delegate{ExitThread();});return menu;
     }
     void Tell(string title,string text,string action,Action accept,Action dismiss,int seconds){
         if(closing||testing)return;if(notice!=null&&!notice.IsDisposed)notice.Dispose();
@@ -136,18 +136,17 @@ internal sealed class MonitorContext : ApplicationContext {
         });
     }
     // From the button in the dashboard or settings, which shows the answer itself.
-    internal void CheckNow(){if(testing||UpdateState==UpdateState.Installing)return;askedInPanel=true;ShowUpdateState(UpdateState.Checking,null);CheckForUpdate();}
+    internal void CheckNow(){if(testing||UpdateState==UpdateState.Installing)return;asked=true;ShowUpdateState(UpdateState.Checking,null);CheckForUpdate();}
     // A request made while a check is already running gets that check's answer.
     void CheckForUpdate(){
-        if(UpdateState==UpdateState.Installing){askedInMenu=askedInPanel=false;return;}
+        if(UpdateState==UpdateState.Installing){asked=false;return;}
         nextUpdateCheck=Native.Now+6*3600000L;
         UpdateWork(()=>{var found=Updater.Check();return()=>{
-            bool menu=askedInMenu,panel=askedInPanel;askedInMenu=askedInPanel=false;bool fresh=found!=null&&(availableUpdate==null||found.Version.CompareTo(availableUpdate.Version)!=0);
+            bool panel=asked;asked=false;bool fresh=found!=null&&(availableUpdate==null||found.Version.CompareTo(availableUpdate.Version)!=0);
             if(panel)nextReminder=Native.Now+3*24*3600000L;else if(fresh)nextReminder=0;
             ShowUpdateState(panel&&found==null?UpdateState.Current:UpdateState.Idle,found);
-            if(menu&&found!=null)OfferUpdate();else if(menu)Notify("No update needed","QuietMetrics "+Updater.Current+" is the newest version.");
         };},
-            ex=>{bool menu=askedInMenu,panel=askedInPanel;askedInMenu=askedInPanel=false;nextUpdateCheck=Native.Now+3600000L;UpdateError=ex.Message;if(panel)ShowUpdateState(UpdateState.Failed,availableUpdate);if(menu)Notify("Could not check for updates",ex.Message);});
+            ex=>{bool panel=asked;asked=false;nextUpdateCheck=Native.Now+3600000L;UpdateError=ex.Message;if(panel)ShowUpdateState(UpdateState.Failed,availableUpdate);});
     }
     internal void InstallUpdate(){
         var release=availableUpdate;if(release==null||testing||updateBusy!=0)return;ShowUpdateState(UpdateState.Installing,release);
