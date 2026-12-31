@@ -23,6 +23,14 @@ jobs:
       - name: Build, test and package
         shell: powershell
         run: .\package.ps1
+      - name: Print pictures
+        if: always()
+        shell: powershell
+        run: |
+          Get-ChildItem dist/verification -Filter *.png | Where-Object { $_.Name -match '^(pic-|dashboard-(dark|light)|notice)' } | ForEach-Object {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            for ($i = 0; $i -lt $b.Length; $i += 8000) { Write-Output "IMG $($_.BaseName) $($b.Substring($i, [Math]::Min(8000, $b.Length - $i)))" }
+          }
       - name: Exercise NVIDIA and AMD driver calls with stand-in drivers
         shell: powershell
         run: |
